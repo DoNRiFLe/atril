@@ -40,9 +40,16 @@ workflow `.github/workflows/pages.yml`. Push a `main` = publicado en ~2 minutos.
 - **Temas** (letras, tiempos, metadatos): `localStorage`, clave `atril.data.v2`.
 - **Velocidad del autoscroll**: por tema, `song.speed` (si no tiene, `prefs.speed`).
   Leerla siempre con `velocidad()` y cambiarla con `setVelocidad()`.
-- **Lista del show**: `data.show = {ids, updatedAt}`, dentro de `atril.data.v2`.
-  Viaja entera en el respaldo y en Drive y gana la más nueva: no se mezcla tema
-  por tema. Puede tener ids de temas borrados; `showList()` los filtra.
+- **Grupos y listas**: `data.grupos` (`{id, nombre}`, una banda) y `data.listas`
+  (`{id, grupo, nombre, fecha, ids}`, una por fecha), dentro de
+  `atril.data.v2`. Se cambian siempre con `cambiar()`. `ids` puede tener temas
+  borrados: `temasDe()` los filtra. Si el grupo no está, la lista se ve en
+  *Sin grupo*. Hasta la versión 17 era una sola, `data.show`: `migrarListas()`
+  la pasa a una lista con id fijo `l0`, acá y en lo que llega de Drive.
+- **Lista en curso**: `prefs.lista`, la que siguen ⏮ ⏭. Es de cada dispositivo,
+  no se sincroniza, y **no** es la que se está mirando en ☰ (`listaVer`) ni a
+  la que agrega el + (`destino`): mirar la de otra banda en pleno show no
+  puede cambiar qué tema sigue.
 - **Audios**: IndexedDB, base `atril`, store `audio`, con el id del tema de
   clave. No van en `localStorage` ni en el respaldo `.json`.
 - **Preferencias**: `localStorage`, `atril.prefs.v2`.
@@ -97,7 +104,7 @@ Con karaoke o sincronizando hay una línea **intro** (`introEl`) antes de la 1ª
 fuera de `lineEls`: es la actual mientras `active === -1` (`elDe(-1)`), y al
 tocar muestra cuántos segundos faltan para entrar.
 
-**Modo show** (`body.show`): el tema actual está en la lista del show. La barra
+**Modo show** (`body.show`): el tema actual está en la lista en curso. La barra
 de abajo se agranda, pierde el deslizador de velocidad y suma una pausa grande
 (`#btnPlay2`); los temas de autoscroll tienen 🐢 / 🐇 (`#velShow`).
 
@@ -110,7 +117,7 @@ recuerda si la pidió el zen, para que salir del zen no devuelva las pestañas.
 
 ### Sincronización con Drive
 
-Merge por tema según `updatedAt`, no reemplazo del archivo entero. Los borrados
+Merge por tema (y por grupo y por lista) según `updatedAt`, no reemplazo del archivo entero. Los borrados
 van con tombstone (`deleted: true`) para que se propaguen en vez de resucitar
 en el próximo merge. Toda escritura que deba sincronizarse tiene que tocar
 `updatedAt` del tema y llamar a `saveData(true)`.
@@ -145,6 +152,10 @@ puesto nunca se sube ni se exporta en claro** salvo con *Exportar sin cifrar*.
   falta para que el `.lrc` no pierda la separación). Como viene después, ganaba
   él: la última línea de cada estrofa se apagaba apenas empezaba y la vista se
   iba a la estrofa siguiente. `lineaActual()` nunca elige un renglón vacío.
+- **Que sincronizar con Drive reiniciara el tema que está sonando.** `gSync()`
+  llamaba a `render()` ante cualquier cambio, y `render()` vuelve al principio:
+  bastaba que volviera el wifi en pleno show. Ahora se redibuja sólo si cambió
+  el tema que está en pantalla.
 - **El VAD de Whisper calibrado para voz hablada** descartaba temas enteros con
   la banda sonando. Va con `threshold` bajo y reintento sin filtro.
 - **Dar por hecho que el usuario tiene algo instalado.** Los scripts de Windows

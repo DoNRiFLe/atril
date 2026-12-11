@@ -159,10 +159,24 @@
   .song.drag{opacity:.8; border-color:var(--accent); box-shadow:0 6px 20px rgba(0,0,0,.35)}
   .song.movido{box-shadow:0 0 0 2px var(--accent) inset}
   .song .borrar{color:var(--danger)}
-  input[type=text], input[type=password], textarea{
+  /* grupos (cada banda) con sus listas (cada fecha) adentro */
+  .grupo{display:flex; flex-direction:column; gap:8px; margin-bottom:10px}
+  .grupo .cab{display:flex; align-items:center; gap:8px}
+  .grupo .cab .nom{flex:1 1 auto; min-width:0; cursor:pointer; padding:8px 2px}
+  .grupo .cab .nom b{font-size:20px; color:var(--accent); overflow-wrap:anywhere}
+  .grupo .cab .nom span{font-size:12px; color:var(--dim); margin-left:8px; white-space:nowrap}
+  .grupo .cab .btn{padding:9px 11px; font-size:14px}
+  .song.lista{margin-left:16px; cursor:pointer}
+  .listaHead{flex-wrap:nowrap}
+  .listaHead .tit{flex:1 1 auto; min-width:0}
+  .listaHead .tit b{display:block; font-size:20px; line-height:1.2; overflow-wrap:anywhere}
+  .listaHead .tit span{font-size:13px; color:var(--dim)}
+  input[type=text], input[type=password], input[type=date], select, textarea{
     width:100%; background:var(--panel); color:var(--fg); border:1px solid var(--line);
     border-radius:10px; padding:12px; font:inherit; font-size:16px;
   }
+  input[type=date], select{color-scheme:dark}
+  :root[data-theme="light"] input[type=date], :root[data-theme="light"] select{color-scheme:light}
   textarea{min-height:40vh; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; line-height:1.5}
   .hint{font-size:13px; color:var(--dim); line-height:1.55; margin:0}
   .hint code{background:var(--panel); padding:1px 4px; border-radius:4px}
@@ -246,12 +260,26 @@
   </header>
   <div class="body">
     <div class="row tabs">
-      <button class="btn" data-tab="show">Lista del show <span id="showCount"></span></button>
+      <button class="btn" data-tab="show">Listas</button>
       <button class="btn" data-tab="todos">Todos los temas</button>
+    </div>
+    <div class="row listaHead" id="listaHead">
+      <button class="btn" id="btnGrupos">‹ Grupos</button>
+      <div class="tit"><b id="lhNombre"></b><span id="lhGrupo"></span></div>
+      <button class="btn ghost" id="btnListaEd" title="Editar la lista">✎</button>
+    </div>
+    <div class="row" id="agregaA" style="flex-wrap:nowrap">
+      <span class="hint" style="white-space:nowrap">El <b>+</b> agrega a</span>
+      <select id="selDestino" style="flex:1 1 auto; min-width:0"></select>
+      <button class="btn" id="btnVerLista">Ver</button>
     </div>
     <input type="text" id="search" placeholder="Buscar…" autocomplete="off">
     <div id="songs" style="display:flex;flex-direction:column;gap:8px"></div>
-    <div class="row" id="showTools"><button class="btn" id="btnShowClear">Vaciar la lista</button></div>
+    <div class="row" id="gruposTools"><button class="btn" id="btnGrupoNuevo">+ Grupo</button></div>
+    <div class="row" id="showTools">
+      <button class="btn on" id="btnAgregarTemas">+ Agregar temas</button>
+      <button class="btn" id="btnShowClear">Vaciar la lista</button>
+    </div>
     <div class="row" style="margin-top:8px">
       <button class="btn" id="btnImport">Importar</button>
       <button class="btn" id="btnImportUrl">Importar de una URL</button>
@@ -260,6 +288,25 @@
     </div>
     <div class="status" id="impStatus"></div>
     <p class="hint">Importa <b>.json</b> (respaldo completo), <b>.lrc</b> (karaoke con tiempos) o <b>.txt</b> (letra suelta).</p>
+  </div>
+</div>
+
+<!-- Una lista de un grupo -->
+<div class="sheet" id="sheetLista">
+  <header>
+    <button class="btn ghost" data-close>✕</button>
+    <div class="title" id="liTitulo">Lista</div>
+    <button class="btn on" id="btnLiSave">Guardar</button>
+  </header>
+  <div class="body">
+    <div><b>Fecha</b><input type="date" id="liFecha"></div>
+    <div><b>Nombre</b><input type="text" id="liNombre" placeholder="El lugar, ensayo… (opcional si hay fecha)" autocomplete="off"></div>
+    <div><b>Grupo</b><select id="liGrupo"></select></div>
+    <p class="hint" id="liInfo"></p>
+    <div class="row" id="liTools">
+      <button class="btn" id="btnLiDup">Duplicar para otra fecha</button>
+      <button class="btn" id="btnLiDel" style="color:var(--danger)">Borrar lista</button>
+    </div>
   </div>
 </div>
 
@@ -458,10 +505,10 @@ const DEMO = {version:2, songs:[{
   id:'demo', title:'Cómo usar el atril', artist:'Leeme primero',
   lines:['Pegá tus letras desde el menú ☰','','Tocá A+ o A− para el tamaño','o pellizcá con dos dedos','','Con ▶ la letra baja sola','','Si cargás el audio del tema','el karaoke queda clavado al segundo','','Ajustes ⚙ → Sincronizar','y tocás una vez por línea','','Se guarda en la tablet y en tu Drive.'],
   timings:null, audioName:null, updatedAt:0
-}], show:{ids:[], updatedAt:0}, updatedAt:0};
+}], grupos:[], listas:[], updatedAt:0};
 
 let data = migrate(load(LS_DATA)) || DEMO;
-let prefs = Object.assign({fs:44, speed:45, theme:'dark', dim:true, wake:true, lead:0.3, last:null, tab:null, ctl:null}, load(LS_PREFS)||{});
+let prefs = Object.assign({fs:44, speed:45, theme:'dark', dim:true, wake:true, lead:0.3, last:null, tab:null, ctl:null, lista:null, cerrados:{}}, load(LS_PREFS)||{});
 let gcfg  = Object.assign({clientId:'', token:'', exp:0, auto:true, audio:true, fileId:'', lastSync:0}, load(LS_G)||{});
 let cur = null;
 
@@ -470,7 +517,19 @@ function migrate(d){
   if(!d) { const old=load('atril.data.v1'); if(old) d=old; else return null; }
   d.version=2; d.updatedAt=d.updatedAt||0;
   d.songs=(d.songs||[]).map(s=>Object.assign({audioName:null, yt:null, updatedAt:0, deleted:false}, s));
-  if(!d.show || !Array.isArray(d.show.ids)) d.show={ids:[], updatedAt:0};
+  return migrarListas(d);
+}
+// Antes había una sola lista del show (d.show). Pasa a ser una lista suelta, con id fijo 'l0': si cada
+// dispositivo la migra por su lado, al sincronizar son la misma y no aparece duplicada. También se usa
+// con lo que llega de Drive, que lo puede haber subido un dispositivo con la versión vieja. vieja:true
+// dice que todavía nadie le puso nombre ni grupo: así, al mezclar, no pisa los que tenga en otro lado.
+function migrarListas(d){
+  if(!Array.isArray(d.grupos)) d.grupos=[];
+  if(!Array.isArray(d.listas)) d.listas=[];
+  const s=d.show;
+  if(s && Array.isArray(s.ids) && s.ids.length && !d.listas.some(l=>l.id==='l0'))
+    d.listas.push({id:'l0', grupo:null, nombre:'Lista del show', fecha:null, ids:s.ids.slice(), updatedAt:s.updatedAt||1, deleted:false, vieja:true});
+  delete d.show;
   return d;
 }
 function saveData(touch){
@@ -867,40 +926,90 @@ function applyPrefs(){
 function setFs(v){ prefs.fs=Math.max(20,Math.min(200,Math.round(v))); applyPrefs(); centrar(false); }
 
 /* ============ lista ============ */
+let listaVer=null;   // la lista abierta en ☰; null: se ven los grupos
+let destino=null;    // la lista a la que agrega el + de Todos los temas
 function renderList(){
-  const S=showList(), tab=prefs.tab || (S.length?'show':'todos');
+  const tab=prefs.tab || (vivos(data.listas).length?'show':'todos');
   prefs.tab=tab;  // queda fija: agregar el primer tema no te cambia de pestaña
+  const l=listaPorId(listaVer); if(!l) listaVer=null;
+  if(!listaPorId(destino)) destino=null;
+  const ver=(id, si)=>{ $(id).style.display = si ? '' : 'none'; };
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
-  $('#showCount').textContent = S.length ? '('+S.length+')' : '';
-  $('#search').style.display = tab==='show' ? 'none' : '';
-  $('#showTools').style.display = tab==='show' && S.length ? '' : 'none';
+  ver('#search', tab==='todos'); ver('#agregaA', tab==='todos' && vivos(data.listas).length);
+  ver('#listaHead', tab==='show' && l); ver('#showTools', tab==='show' && l);
+  ver('#gruposTools', tab==='show' && !l);
   const box=$('#songs'); box.innerHTML='';
-  if(tab==='show'){
-    S.forEach((s,i)=>box.appendChild(filaTema(s, i+1, S.length)));
-    if(!S.length) box.innerHTML='<p class="hint">La lista del show está vacía. En <b>Todos los temas</b>, tocá <b>+</b> en cada uno, en el orden en que los van a tocar. Después los acomodás con <b>▲ ▼</b> o arrastrando desde <b>≡</b>.</p>';
-    // el que se acaba de mover queda marcado y a la vista, para seguirlo
-    const m=movido && box.querySelector('.song[data-id="'+movido+'"]');
-    if(m){ m.classList.add('movido'); m.scrollIntoView({block:'nearest'}); }
-    movido=null;
-    return;
-  }
-  const q=$('#search').value.trim().toLowerCase();
+  if(tab==='show'){ if(l) renderLista(box, l); else renderGrupos(box); return; }
+  pintarDestinos();
+  const d=listaPorId(destino), q=$('#search').value.trim().toLowerCase();
   live()
     .filter(s=>!q || (s.title+' '+(s.artist||'')+' '+s.lines.map(sinMarcas).join(' ')).toLowerCase().includes(q))
-    .forEach(s=>box.appendChild(filaTema(s, 0)));
+    .forEach(s=>box.appendChild(filaTema(s, 0, 0, d)));
   if(!box.children.length) box.innerHTML='<p class="hint">Nada por acá.</p>';
 }
+// los temas de una lista, en orden
+function renderLista(box, l){
+  const S=temasDe(l);
+  $('#lhNombre').textContent=nombreLista(l);
+  $('#lhGrupo').textContent=nombreGrupo(l)+' · '+cuantos(S.length,'tema','temas');
+  $('#btnShowClear').style.display = S.length ? '' : 'none';
+  S.forEach((s,i)=>box.appendChild(filaTema(s, i+1, S.length, l)));
+  if(!S.length) box.innerHTML='<p class="hint">Esta lista está vacía. Con <b>+ Agregar temas</b> vas a todos los temas: tocá <b>+</b> en cada uno, en el orden en que los van a tocar. Después los acomodás con <b>▲ ▼</b> o arrastrando desde <b>≡</b>.</p>';
+  // el que se acaba de mover queda marcado y a la vista, para seguirlo
+  const m=movido && box.querySelector('.song[data-id="'+movido+'"]');
+  if(m){ m.classList.add('movido'); m.scrollIntoView({block:'nearest'}); }
+  movido=null;
+}
+// todos los grupos, cada uno con sus listas
+function renderGrupos(box){
+  const G=gruposConListas();
+  if(!G.length) box.innerHTML='<p class="hint">Armá un <b>grupo</b> por cada banda o proyecto, y adentro una <b>lista</b> por cada fecha. Los temas son los mismos para todos: un tema puede estar en las listas que quieras.</p>';
+  G.forEach(({g, L})=>{
+    const cont=document.createElement('div'), cab=document.createElement('div'), cerrado=!!prefs.cerrados[g.id];
+    cont.className='grupo'; cont.dataset.grupo=g.id||''; cab.className='cab';
+    const nom=document.createElement('div'); nom.className='nom'; nom.innerHTML='<b></b><span></span>';
+    nom.querySelector('b').textContent=(cerrado?'▸ ':'▾ ')+g.nombre;
+    nom.querySelector('span').textContent=cuantos(L.length,'lista','listas');
+    nom.onclick=()=>{ prefs.cerrados[g.id]=!cerrado; savePrefs(); renderList(); };
+    cab.appendChild(nom);
+    if(g.id) cab.append(
+      botonFila('+ Lista', 'Una lista nueva en este grupo', 'btn', ()=>abrirLista(null, g.id)),
+      botonFila('✎', 'Cambiar el nombre del grupo', 'btn ghost', ()=>nombrarGrupo(g)),
+      botonFila('🗑', 'Borrar el grupo', 'btn ghost borrar', ()=>borrarGrupo(g, L.length)));
+    cont.appendChild(cab);
+    if(!cerrado) L.forEach(l=>cont.appendChild(filaLista(l)));
+    box.appendChild(cont);
+  });
+}
+function filaLista(l){
+  const d=document.createElement('div'); d.className='song lista'+(l.id===prefs.lista?' actual':''); d.dataset.lista=l.id;
+  const m=document.createElement('div'); m.className='meta'; m.innerHTML='<b></b><span></span>';
+  m.querySelector('b').textContent=nombreLista(l);
+  m.querySelector('span').textContent=cuantos(temasDe(l).length,'tema','temas')+(l.id===prefs.lista?' · en curso':'');
+  d.append(m, botonFila('✎', 'Editar la lista', 'btn ghost', ()=>abrirLista(l)));
+  d.onclick=()=>verLista(l);
+  return d;
+}
+function botonFila(txt, titulo, clase, fn){
+  const b=document.createElement('button'); b.className=clase; b.textContent=txt; b.title=titulo;
+  b.onclick=ev=>{ ev.stopPropagation(); fn(); }; return b;
+}
+// "El + agrega a …", con el grupo adelante: dos bandas pueden tener una lista el mismo día
+function pintarDestinos(){
+  const sel=$('#selDestino'); sel.innerHTML='<option value="">— elegí una lista —</option>';
+  gruposConListas().forEach(({L})=>L.forEach(l=>{
+    const o=document.createElement('option'); o.value=l.id; o.textContent=conGrupo(l); sel.appendChild(o);
+  }));
+  sel.value=destino||''; $('#btnVerLista').disabled=!destino;
+}
 let movido=null;
-// n: el número en la lista del show (de total), o 0 en la de todos los temas
-function filaTema(s, n, total){
+// n: el número en la lista l (de total), o 0 en Todos los temas (ahí l es la lista a la que agrega el +)
+function filaTema(s, n, total, l){
   const d=document.createElement('div'); d.className='song'+(s===cur?' actual':''); d.dataset.id=s.id;
-  const boton=(txt, titulo, clase, fn)=>{
-    const b=document.createElement('button'); b.className=clase; b.textContent=txt; b.title=titulo;
-    b.onclick=ev=>{ ev.stopPropagation(); fn(); }; return b;
-  };
+  const boton=botonFila;
   if(n){
     const h=document.createElement('span'); h.className='handle'; h.textContent='≡'; h.title='Arrastrá para cambiar el orden';
-    h.onpointerdown=ev=>arrastrar(ev, d);
+    h.onpointerdown=ev=>arrastrar(ev, d, l);
     const nro=document.createElement('span'); nro.className='num'; nro.textContent=n;
     d.append(h, nro);
   }
@@ -912,28 +1021,32 @@ function filaTema(s, n, total){
   if(s.timings){ const t=document.createElement('span'); t.className='tag'; t.textContent='🎤'; d.appendChild(t); }
   if(s.audioName){ const t=document.createElement('span'); t.className='tag'; t.textContent='🎵'; d.appendChild(t); }
   if(s.yt){ const t=document.createElement('span'); t.className='tag'; t.textContent='YT'; d.appendChild(t); }
-  const enShow=data.show.ids.includes(s.id), sacar=()=>{ setShow(data.show.ids.filter(id=>id!==s.id)); renderList(); };
+  const enLista=!!l && l.ids.includes(s.id), sacar=()=>{ setTemas(l, l.ids.filter(id=>id!==s.id)); renderList(); };
   if(n){
     // un lugar para arriba o para abajo, sin tener que sacar y volver a poner
     const mover=dir=>{
-      const ids=showList().map(x=>x.id), k=ids.indexOf(s.id), j=k+dir;
+      const ids=temasDe(l).map(x=>x.id), k=ids.indexOf(s.id), j=k+dir;
       if(k<0 || j<0 || j>=ids.length) return;
       [ids[k], ids[j]]=[ids[j], ids[k]];
-      setShow(ids); movido=s.id; renderList();
+      setTemas(l, ids); movido=s.id; renderList();
     };
     const sube=boton('▲', 'Subir un lugar', 'btn ghost flecha', ()=>mover(-1)); sube.disabled = n===1;
     const baja=boton('▼', 'Bajar un lugar', 'btn ghost flecha', ()=>mover(1)); baja.disabled = n===total;
-    d.append(sube, baja, boton('−', 'Sacar de la lista del show', 'btn ghost', sacar));
+    d.append(sube, baja, boton('−', 'Sacar de esta lista', 'btn ghost', sacar));
   }
-  else if(enShow) d.appendChild(boton('✓', 'Está en la lista del show: tocá para sacarlo', 'btn on', sacar));
-  else d.appendChild(boton('+', 'Agregar al final de la lista del show', 'btn', ()=>{ setShow(data.show.ids.concat(s.id)); renderList(); }));
+  else if(enLista) d.appendChild(boton('✓', 'Está en la lista elegida: tocá para sacarlo', 'btn on', sacar));
+  else d.appendChild(boton('+', 'Agregar al final de la lista elegida', 'btn', ()=>{
+    if(!l){ alert(vivos(data.listas).length ? 'Primero elegí arriba a qué lista agregarlo.' : 'Primero armá una lista: en Listas, + Grupo y después + Lista.'); return; }
+    setTemas(l, l.ids.concat(s.id)); renderList();
+  }));
   d.appendChild(boton('✎', 'Editar', 'btn ghost', ()=>openEdit(s)));
   if(!n) d.appendChild(boton('🗑', 'Borrar el tema', 'btn ghost borrar', ()=>borrarTema(s)));
-  m.onclick=()=>{ cur=s; render(); savePrefs(); closeS($('#sheetList')); };
+  // elegirlo desde una lista la pone en curso: ⏮ ⏭ y el pedal la siguen a ella
+  m.onclick=()=>{ if(n) prefs.lista=l.id; cur=s; render(); savePrefs(); closeS($('#sheetList')); };
   return d;
 }
 // arrastrar desde ≡ para reordenar el show, con el dedo o con el mouse
-function arrastrar(ev, fila){
+function arrastrar(ev, fila, l){
   ev.preventDefault();
   const box=fila.parentNode, panel=box.closest('.body');
   fila.classList.add('drag');
@@ -951,25 +1064,112 @@ function arrastrar(ev, fila){
     removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', soltar);
     fila.classList.remove('drag');
     const ids=[...box.children].map(c=>c.dataset.id);
-    if(ids.join()!==showList().map(s=>s.id).join()) setShow(ids);
+    if(ids.join()!==temasDe(l).map(s=>s.id).join()) setTemas(l, ids);
     renderList();
   };
   addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar);
 }
 
-/* ============ lista del show ============ */
-// data.show.ids es el orden del show. Viaja entero en el respaldo y en Drive: gana el updatedAt más nuevo.
-function showList(){ const m={}; live().forEach(s=>m[s.id]=s); return data.show.ids.map(id=>m[id]).filter(Boolean); }
-function setShow(ids){ data.show={ids, updatedAt:now()}; saveData(true); pintarShow(); }
-// ⏮ ⏭ siguen la lista del show si el tema actual está en ella; si no, todos los temas
+/* ============ grupos y listas ============ */
+// data.grupos: cada banda o proyecto {id, nombre}. data.listas: una por fecha {id, grupo, nombre, fecha, ids},
+// con los ids de los temas en orden. Los temas son comunes a todos. Viajan en el respaldo y en Drive y se
+// mezclan uno por uno como los temas: gana el updatedAt más nuevo y los borrados van con deleted:true.
+// La lista en curso (prefs.lista: la que siguen ⏮ ⏭) es de cada dispositivo, y no es la que se está
+// mirando en ☰ (listaVer): mirar la lista de otra banda en pleno show no cambia qué tema sigue.
+function vivos(a){ return a.filter(x=>!x.deleted); }
+function cuantos(n, uno, varios){ return n+' '+(n===1?uno:varios); }
+function listaPorId(id){ return (id && data.listas.find(l=>l.id===id && !l.deleted)) || null; }
+function temasDe(l){ const m={}; live().forEach(s=>m[s.id]=s); return l.ids.map(id=>m[id]).filter(Boolean); }
+// todo cambio de un grupo o de una lista pasa por acá, para que se sincronice
+function cambiar(x, cambios){
+  Object.assign(x, cambios, {updatedAt:now()});
+  if('nombre' in cambios || 'deleted' in cambios) delete x.vieja;
+  saveData(true); pintarShow();
+}
+function setTemas(l, ids){ cambiar(l, {ids}); }
+
+function fechaCorta(f){
+  const p=/^(\d{4})-(\d\d)-(\d\d)$/.exec(f||''); if(!p) return '';
+  const x=new Date(+p[1], p[2]-1, +p[3]);  // por partes: new Date('2026-12-12') es UTC y acá da el día anterior
+  return x.toLocaleDateString('es-AR',{weekday:'short'}).replace('.','')+' '+(+p[3])+'/'+(+p[2])
+    +(+p[1]!==new Date().getFullYear() ? '/'+p[1].slice(2) : '');
+}
+function nombreLista(l){ return [fechaCorta(l.fecha), l.nombre].filter(Boolean).join(' · ') || 'Lista sin nombre'; }
+function conGrupo(l){ return (vivos(data.grupos).some(x=>x.id===l.grupo) ? nombreGrupo(l)+', ' : '')+nombreLista(l); }
+function nombreGrupo(l){ const g=vivos(data.grupos).find(x=>x.id===l.grupo); return g ? g.nombre : 'Sin grupo'; }
+// los grupos por nombre, cada uno con sus listas (la fecha más nueva arriba; sin fecha, al final). Las de
+// un grupo que ya no está no se pierden: quedan en "Sin grupo".
+function gruposConListas(){
+  const alfa=(a,b)=>(a||'').localeCompare(b||'','es',{numeric:true, sensitivity:'base'});
+  const orden=(a,b)=>(b.fecha||'').localeCompare(a.fecha||'') || alfa(a.nombre,b.nombre);
+  const G=vivos(data.grupos).sort((a,b)=>alfa(a.nombre,b.nombre)), ids=new Set(G.map(g=>g.id)), L=vivos(data.listas).sort(orden);
+  const r=G.map(g=>({g, L:L.filter(l=>l.grupo===g.id)})), sueltas=L.filter(l=>!ids.has(l.grupo));
+  if(sueltas.length) r.push({g:{id:'', nombre:'Sin grupo'}, L:sueltas});
+  return r;
+}
+function irArriba(){ $('#sheetList .body').scrollTop=0; }
+function verLista(l){ listaVer=destino=l.id; prefs.tab='show'; savePrefs(); renderList(); irArriba(); }
+
+function nombrarGrupo(g){
+  const n=(prompt(g ? 'Nombre del grupo' : 'Nombre del grupo (la banda o el proyecto)', g ? g.nombre : '')||'').trim();
+  if(!n) return;
+  if(vivos(data.grupos).some(x=>x!==g && x.nombre.toLowerCase()===n.toLowerCase())){ alert('Ya hay un grupo «'+n+'».'); return; }
+  if(!g){ g={id:uid(), deleted:false}; data.grupos.push(g); }
+  cambiar(g, {nombre:n}); renderList();
+}
+function borrarGrupo(g, n){
+  if(!confirm('¿Borrar el grupo «'+g.nombre+'»?'+(n ? '\n\n'+(n===1?'Su lista queda':'Sus '+n+' listas quedan')+' en «Sin grupo».' : ''))) return;
+  cambiar(g, {deleted:true}); renderList();
+}
+$('#btnGrupoNuevo').onclick=()=>nombrarGrupo(null);
+$('#btnGrupos').onclick=()=>{ listaVer=null; renderList(); irArriba(); };
+$('#btnListaEd').onclick=()=>abrirLista(listaPorId(listaVer));
+$('#btnAgregarTemas').onclick=()=>{ destino=listaVer; prefs.tab='todos'; savePrefs(); renderList(); irArriba(); };
+$('#selDestino').onchange=e=>{ destino=e.target.value||null; renderList(); };
+$('#btnVerLista').onclick=()=>{ const l=listaPorId(destino); if(l) verLista(l); };
+
+// formulario de una lista. l: la que se edita, o null para una nueva en ese grupo (con los temas de copia)
+let editLista=null, copiaIds=[];
+function abrirLista(l, grupo, copia){
+  editLista=l; copiaIds=copia ? copia.ids.slice() : [];
+  $('#liTitulo').textContent = l ? 'Editar lista' : 'Lista nueva';
+  $('#liFecha').value = l ? (l.fecha||'') : '';
+  $('#liNombre').value = l ? (l.nombre||'') : (copia ? copia.nombre||'' : '');
+  const sel=$('#liGrupo'); sel.innerHTML='';
+  vivos(data.grupos).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).concat({id:'', nombre:'Sin grupo'})
+    .forEach(g=>{ const o=document.createElement('option'); o.value=g.id; o.textContent=g.nombre; sel.appendChild(o); });
+  sel.value = (l ? l.grupo : grupo)||''; if(sel.selectedIndex<0) sel.value='';
+  $('#liInfo').textContent = copia ? 'Copia de «'+nombreLista(copia)+'», con sus '+cuantos(temasDe(copia).length,'tema','temas')+'.' : '';
+  $('#liTools').style.display = l ? '' : 'none';
+  openS($('#sheetLista'));
+}
+$('#btnLiSave').onclick=()=>{
+  const nombre=$('#liNombre').value.trim(), fecha=$('#liFecha').value||null, grupo=$('#liGrupo').value||null;
+  if(!nombre && !fecha){ alert('Ponele una fecha o un nombre.'); return; }
+  let l=editLista;
+  if(!l){ l={id:uid(), ids:copiaIds, deleted:false}; data.listas.push(l); }
+  cambiar(l, {nombre, fecha, grupo});
+  closeS($('#sheetLista')); verLista(l);
+};
+$('#btnLiDup').onclick=()=>{ if(editLista) abrirLista(null, editLista.grupo, editLista); };
+$('#btnLiDel').onclick=()=>{
+  const l=editLista;
+  if(!l || !confirm('¿Borrar la lista «'+nombreLista(l)+'»? Los temas no se borran.')) return;
+  cambiar(l, {deleted:true, ids:[]});
+  closeS($('#sheetLista')); listaVer=null; renderList();
+};
+
+// la lista en curso: sus temas, en orden
+function showList(){ const l=listaPorId(prefs.lista); return l ? temasDe(l) : []; }
+// ⏮ ⏭ siguen la lista en curso si el tema actual está en ella; si no, todos los temas
 function orden(){ const S=showList(); return cur && S.includes(cur) ? S : live(); }
 function siguienteDelShow(){ const S=showList(), i=S.indexOf(cur); return i>=0 && i<S.length-1 ? S[i+1] : null; }
-// el lugar en el show arriba, y al final de la letra cuál viene
+// el lugar en la lista arriba, y al final de la letra cuál viene
 function pintarShow(){
-  const S=showList(), i=cur ? S.indexOf(cur) : -1;
+  const l=listaPorId(prefs.lista), S=showList(), i=cur ? S.indexOf(cur) : -1;
   document.body.classList.toggle('show', i>=0);  // modo show: barra de abajo grande y sin velocidad
   if(!cur) return;
-  $('#hArtist').textContent=[cur.artist, i>=0 ? ('show '+(i+1)+'/'+S.length) : ''].filter(Boolean).join(' · ');
+  $('#hArtist').textContent=[cur.artist, i>=0 ? (i+1)+'/'+S.length+' '+conGrupo(l) : ''].filter(Boolean).join(' · ');
   let p=lyrics.querySelector('.sigue'); const sig=siguienteDelShow();
   if(!sig){ if(p) p.remove(); return; }
   if(!p){ p=document.createElement('p'); p.className='sigue'; p.innerHTML='Sigue: <b></b>'; lyrics.appendChild(p); }
@@ -977,8 +1177,9 @@ function pintarShow(){
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ prefs.tab=b.dataset.tab; savePrefs(); renderList(); });
 $('#btnShowClear').onclick=()=>{
-  if(!confirm('¿Vaciar la lista del show? Los temas no se borran.')) return;
-  setShow([]); renderList();
+  const l=listaPorId(listaVer);
+  if(!l || !confirm('¿Vaciar la lista «'+nombreLista(l)+'»? Los temas no se borran.')) return;
+  setTemas(l, []); renderList();
 };
 function openS(el){ el.classList.add('open'); }
 function closeS(el){ el.classList.remove('open'); }
@@ -1438,6 +1639,18 @@ function ponerYt(vid){
   openEdit(null); $('#edYt').value='https://youtu.be/'+vid; datosDeYt(vid);
   st.className='status'; st.textContent='';
 }
+// Los grupos y las listas de un respaldo. Los temas importados estrenan id (nuevo: viejo → nuevo), así que las
+// listas también son nuevas; los grupos se reconocen por el nombre, para no repetirlos.
+function importarListas(o, nuevo){
+  const g={};
+  vivos(o.grupos).forEach(x=>{
+    let y=vivos(data.grupos).find(z=>z.nombre.toLowerCase()===String(x.nombre).toLowerCase());
+    if(!y){ y={id:uid(), nombre:String(x.nombre), deleted:false, updatedAt:now()}; data.grupos.push(y); }
+    g[x.id]=y.id;
+  });
+  vivos(o.listas).forEach(l=>data.listas.push({id:uid(), grupo:g[l.grupo]||null, nombre:l.nombre||'', fecha:l.fecha||null,
+    ids:(l.ids||[]).map(i=>nuevo[i]).filter(Boolean), deleted:false, updatedAt:now()}));
+}
 $('#btnImport').onclick=()=>$('#fileIn').click();
 $('#fileIn').onchange=async e=>{
   for(const f of e.target.files){
@@ -1451,14 +1664,16 @@ $('#fileIn').onchange=async e=>{
           if(!x) continue;
           o=x.datos;
         }
-        const list=Array.isArray(o)?o:(o.songs||[]); let n=0;
+        const list=Array.isArray(o)?o:(o.songs||[]), nuevo={}; let n=0;
         for(const s of list){
           if(!s || !Array.isArray(s.lines) || s.deleted) continue;
-          data.songs.push({id:uid(), title:s.title||'Sin título', artist:s.artist||'', lines:s.lines,
+          const id=uid(); if(s.id) nuevo[s.id]=id;
+          data.songs.push({id, title:s.title||'Sin título', artist:s.artist||'', lines:s.lines,
                            timings:s.timings||null, yt:s.yt||null, speed:s.speed||null,
                            audioName:null, deleted:false, updatedAt:now()});
           n++;
         }
+        if(!Array.isArray(o)) importarListas(migrarListas(o), nuevo);
         toast('Importados '+n+' temas.');
       }catch(err){
         const msg = err instanceof SyntaxError ? 'JSON inválido: '+f.name : f.name+': '+err.message+'.';
@@ -1552,13 +1767,27 @@ function mergeData(remote){
     if(!ls){ data.songs.push(Object.assign({audioName:null,deleted:false,updatedAt:0}, rs)); changed++; }
     else if((rs.updatedAt||0) > (ls.updatedAt||0)){ Object.assign(ls, rs); changed++; }
   }
-  // la lista del show va entera: gana la más nueva
-  if(remote.show && Array.isArray(remote.show.ids) && (remote.show.updatedAt||0) > (data.show.updatedAt||0)){
-    data.show={ids:remote.show.ids.slice(), updatedAt:remote.show.updatedAt}; changed++;
+  // los grupos y las listas, uno por uno y con la misma regla
+  migrarListas(remote);
+  for(const k of ['grupos','listas']){
+    const aca={}; data[k].forEach(x=>aca[x.id]=x);
+    for(const r of remote[k]){
+      if(!r || !r.id) continue;
+      const x=aca[r.id];
+      if(!x){ data[k].push(Object.assign({deleted:false,updatedAt:0}, r)); changed++; continue; }
+      const gana=(r.updatedAt||0) > (x.updatedAt||0);
+      // la lista que había antes de los grupos, con nombre de un solo lado: de ahí salen el nombre y el
+      // grupo, y los temas del más nuevo. updatedAt va al día para que esta mezcla llegue a los demás.
+      if(!!r.vieja!==!!x.vieja && (r.vieja ? gana : !gana)){
+        const ids=(gana ? r : x).ids;
+        Object.assign(x, r.vieja ? {} : r, {ids, updatedAt:now()}); delete x.vieja; changed++;
+      }
+      else if(gana){ delete x.vieja; Object.assign(x, r); changed++; }
+    }
   }
   // limpiar tombstones viejos (60 días)
   const lim=now()-60*86400000;
-  data.songs=data.songs.filter(s=>!(s.deleted && (s.updatedAt||0)<lim));
+  for(const k of ['songs','grupos','listas']) data[k]=data[k].filter(x=>!(x.deleted && (x.updatedAt||0)<lim));
   return changed;
 }
 /* PIN de la copia de Drive: como con los temas, gana el que se cambió último (desde).
@@ -1589,6 +1818,7 @@ async function gSync(interactive){
   try{
     let f = gcfg.fileId ? {id:gcfg.fileId} : await gFind('atril.json');
     let changed=0, remote=null;
+    const eraCur=cur && cur.updatedAt;
     if(f){
       gcfg.fileId=f.id;
       try{ remote=JSON.parse(await (await gDownload(f.id)).text()); }
@@ -1617,8 +1847,14 @@ async function gSync(interactive){
     gcfg.fileId = await gUpload('atril.json', payload, 'application/json', gcfg.fileId||null);
     gcfg.lastSync=now(); saveG();
     try{ localStorage.setItem(LS_DATA, JSON.stringify(data)); }catch(e){}
-    if(changed){ if(!cur || !live().includes(cur)) cur=live()[0]||null; render(); renderList(); }
-    dot('on'); gStat('Listo — '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+(changed?(' · '+changed+' temas actualizados'):''),'ok');
+    if(changed){
+      // el tema en pantalla se redibuja sólo si cambió él: render() lo vuelve al principio, y puede estar sonando
+      if(!cur || !live().includes(cur)){ cur=live()[0]||null; render(); }
+      else if(cur.updatedAt!==eraCur) render();
+      else pintarShow();
+      renderList();
+    }
+    dot('on'); gStat('Listo — '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+(changed?(' · '+cuantos(changed,'cambio','cambios')):''),'ok');
   }catch(e){ dot('err'); gStat('Falló: '+e.message,'err'); }
   finally{ syncing=false; }
 }
@@ -1791,8 +2027,8 @@ $('#btnMinus').onclick=()=>setFs(fsEf-4);
 $('#btnBack').onclick=()=>{ if(isKaraoke()||hasAudio()) seek(clock-5); else stage.scrollTop-=stage.clientHeight*0.4; };
 $('#btnReset').onclick=resetAll;
 $('#btnList').onclick=()=>{
-  // tocando el show, ☰ abre la lista del show entera, con el tema actual a la vista
-  if(cur && showList().includes(cur)) prefs.tab='show';
+  // tocando una lista, ☰ la abre entera, con el tema actual a la vista
+  if(cur && showList().includes(cur)){ prefs.tab='show'; listaVer=destino=prefs.lista; }
   renderList(); openS($('#sheetList'));
   const a=$('#songs .actual'); if(a) a.scrollIntoView({block:'center'});
 };
@@ -1938,7 +2174,7 @@ document.addEventListener('keydown',e=>{
     if(!/^(Shift|Control|Alt|Meta)$/.test(e.key)){ e.preventDefault(); aprender(e); }
     return;
   }
-  if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k=e.key;
   const sig=esTeclaAprendida(e) || T_SIG.includes(k), ant=T_ANT.includes(k);
   if(sig || ant){
@@ -1962,6 +2198,8 @@ document.addEventListener('keydown',e=>{
 
 /* ============ arranque ============ */
 cur = live().find(s=>s.id===prefs.last) || live()[0] || null;
+if(prefs.lista==null && listaPorId('l0')) prefs.lista='l0';  // recién actualizada: sigue en curso la lista que había
+destino=prefs.lista;
 applyPrefs(); pinUI(); render(); rafId=requestAnimationFrame(tick);
 // pantalla completa, girar la tablet: se recalcula el tope de la letra y se reacomoda la línea actual
 if(window.ResizeObserver){

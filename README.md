@@ -5,8 +5,8 @@ Las letras de tus temas en una tablet, para leerlas mientras tocás.
 - **Modo atril**: la letra baja sola, a la velocidad que le pongas.
 - **Modo karaoke**: si el tema tiene tiempos, resalta la línea actual en el
   centro de la pantalla, con la que pasó arriba y la que viene entera abajo.
-- **Lista del show**: el orden de los temas para tocar, y se pasa de uno a otro
-  con un botón o un pedal Bluetooth.
+- **Grupos y listas**: un grupo por banda, una lista por fecha con el orden de
+  los temas, y se pasa de uno a otro con un botón o un pedal Bluetooth.
 - Tamaño de letra a botón, a slider o pellizcando con dos dedos. Nunca tan
   grande que no entren dos líneas.
 - Funciona **sin internet**: se instala en la tablet como una app.
@@ -132,18 +132,28 @@ barra violeta al costado.
 Las marcas son parte de la letra: viajan con Drive, el respaldo y el `.lrc`, y
 no cambian los tiempos del karaoke. Se borran como cualquier letra.
 
-## Lista del show
+## Grupos y listas
 
-**☰ → Todos los temas**: tocá **+** en cada tema, en el orden del show. En
-**Lista del show** los movés de a un lugar con **▲ ▼** (o arrastrando desde
-**≡**) y los sacás con **−**. En *Todos los temas*, **🗑** borra el tema, con
-confirmación.
+Un **grupo** por cada banda o proyecto, y adentro una **lista** por cada fecha.
+Los temas son los mismos para todos: un tema puede estar en varias listas.
 
-Si el tema que estás viendo es del show, ⏮ ⏭ (y el pedal) siguen ese orden;
-arriba dice en cuál vas (*show 3/12*) y al final de la letra, cuál sigue.
-Tocando ese *Sigue:* pasás directo. La lista viaja con el respaldo y con Drive.
+1. **☰ → Listas → + Grupo**: el nombre de la banda.
+2. **+ Lista** en ese grupo: la fecha, un nombre (el lugar, *ensayo*), o los dos.
+3. **+ Agregar temas**: te lleva a *Todos los temas*; tocá **+** en cada uno, en
+   el orden en que los van a tocar. Arriba dice a qué lista se agregan.
 
-Mientras estás en un tema del show, la barra de abajo se agranda para usarla
+Dentro de una lista, los movés de a un lugar con **▲ ▼** (o arrastrando desde
+**≡**) y los sacás con **−**. Con **✎** le cambiás la fecha, el nombre o el
+grupo, y **Duplicar para otra fecha** arma una igual para el próximo show.
+Borrar un grupo no borra sus listas (quedan en *Sin grupo*), y borrar una lista
+no borra los temas. En *Todos los temas*, **🗑** sí borra el tema.
+
+La lista **en curso** es la del último tema que elegiste desde una lista: ⏮ ⏭ y
+el pedal siguen ese orden. Arriba dice dónde vas (*3/12 ELVIRA, sáb 19/12*) y
+al final de la letra, cuál sigue; tocando ese *Sigue:* pasás directo. Mirar otra
+lista no la cambia. Los grupos y las listas viajan con el respaldo y con Drive.
+
+Mientras estás en un tema de la lista en curso, la barra de abajo se agranda para usarla
 sin mirar: sin el deslizador de velocidad, con ⏮ ⏭ y un botón grande de pausa.
 Los temas sin karaoke tienen además **🐢 / 🐇** para la velocidad.
 
@@ -151,7 +161,7 @@ La velocidad del autoscroll es **de cada tema**: la ajustás en el ensayo (🐢 
 🐇, el deslizador o ↑ ↓) y queda guardada con el tema. Con *Pantalla siempre
 encendida*, la tablet no se bloquea mientras el Atril esté a la vista, aunque
 esté en pausa entre tema y tema. ☰ abre directo
-la lista del show, con el tema actual a la vista. En pantalla completa la barra
+la lista en curso, con el tema actual a la vista. En pantalla completa la barra
 de abajo sigue estando, todavía más grande, con una **✕ roja** para volver.
 
 Usándolo desde el navegador, el **⛶** de arriba de la lista de temas pone
