@@ -79,6 +79,12 @@ Los tiempos se guardan por línea, en segundos, en `song.timings` (paralelo a
 `song.lines`, con `null` en las líneas vacías). El formato de intercambio es
 LRC estándar, que el editor muestra y acepta.
 
+**Corregir una línea** (`body.corrigiendo`) trabaja sobre `fixT`, una copia de
+`song.timings`, y el tema no cambia hasta *Listo*: todo lo que lea tiempos para
+el reloj tiene que usar `fixT||cur.timings`. Al guardar, los tiempos tienen que
+quedar en orden: `parseLyrics()` ordena los renglones por tiempo y, si no, al
+editar la letra se mezclarían.
+
 El **adelanto** (`prefs.lead`) se aplica al reproducir, no al grabar: así se
 ajusta sin volver a sincronizar.
 
@@ -157,6 +163,9 @@ puesto nunca se sube ni se exporta en claro** salvo con *Exportar sin cifrar*.
   guarda con cada toque (`localStorage`, `atril.sync.v1`) y se puede seguir
   desde una línea (`seguirDesde()`) o desde donde quedó un guardado a medias
   (`corteGuardado()`).
+- **Que rehacer un pedazo pisara lo que seguía.** Retomando desde una línea y
+  guardando enseguida, las de después quedaban todas con el tiempo de la última
+  marcada. Con `syncPedazo` conservan el suyo.
 - **Que un renglón vacío fuera la línea actual.** Al guardar la sincronización,
   el renglón que separa estrofas queda con el tiempo de la última línea (hace
   falta para que el `.lrc` no pierda la separación). Como viene después, ganaba

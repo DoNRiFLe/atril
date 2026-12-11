@@ -93,7 +93,14 @@ cuenta regresiva hasta la primera línea.
   guardaste a medias.
 - En pausa, tocando una línea de la letra seguís desde ahí: las de antes
   conservan sus tiempos y arranca 3 segundos antes, para entrar en tiempo.
-  Sirve también para rehacer sólo un pedazo.
+  Sirve también para rehacer sólo un pedazo: al guardar, las de después se
+  quedan como estaban.
+
+**Si una sola línea quedó corrida:** abrí el tema, ⚙ → **Corregir una línea** y
+tocala en la letra. Suena desde un poco antes; cuando empieza, tocás **AHORA
+EMPIEZA** y queda marcada de nuevo. Si es poquito, **‹ Antes** y **Después ›**
+la mueven de a 0,2 segundos. Podés corregir varias; al final, **Listo**. Las
+demás no se mueven.
 
 **Automático**, con Whisper: ver [tools/README.md](tools/README.md). Anda bien
 con voces limpias; con la banda encima conviene el tap a tap.

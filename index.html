@@ -195,6 +195,14 @@
   body.syncing .syncbar{display:flex}
   body.syncing footer{display:none}
   .syncbar .big{flex:1 1 auto; background:var(--accent); color:#111; border-radius:12px; padding:18px; font-size:18px; font-weight:800; text-align:center}
+  /* corregir una línea: en el lugar de la barra de abajo */
+  .fixbar{flex:0 0 auto; display:none; flex-wrap:wrap; gap:8px; background:var(--panel); border-top:2px solid var(--accent); padding:10px; padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  body.corrigiendo .fixbar{display:flex}
+  body.corrigiendo footer{display:none}
+  .fixbar .txt{flex:1 1 100%; text-align:center; font-size:16px; color:var(--fg)}
+  .fixbar .big{flex:1 1 100%; background:var(--accent); color:#111; border-radius:12px; padding:20px; font-size:20px; font-weight:800; text-align:center}
+  .fixbar .btn{flex:1 1 auto; justify-content:center; padding:14px 8px}
+  .ln.corr{outline:3px dashed var(--accent); outline-offset:-3px; opacity:1}
   .synchint{position:absolute; left:0; right:0; bottom:100%; padding:8px 12px; background:var(--panel); border-top:1px solid var(--line); font-size:14px; color:var(--dim); text-align:center}
   .nube{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto}
   .nube.on{background:var(--ok)} .nube.busy{background:var(--accent)} .nube.err{background:var(--danger)}
@@ -248,6 +256,16 @@
   <button class="big" id="syncTap">TOCAR EN CADA LÍNEA</button>
   <button class="btn" id="syncUndo">↶</button>
   <button class="btn on" id="syncSave">Guardar</button>
+</div>
+
+<div class="fixbar">
+  <div class="txt" id="fixHint"></div>
+  <button class="big" id="fixTap"></button>
+  <button class="btn" id="fixCancel" title="Salir sin guardar">✕</button>
+  <button class="btn" id="fixBack">−5s</button>
+  <button class="btn" id="fixAntes">‹ Antes</button>
+  <button class="btn" id="fixDesp">Después ›</button>
+  <button class="btn on" id="fixOk">Listo</button>
 </div>
 
 <!-- Lista -->
@@ -390,6 +408,8 @@
   <div class="body">
     <h3>Karaoke</h3>
     <div class="status" id="ajKaraoke"></div>
+    <button class="btn wide" id="btnFix">🎯 Corregir una línea</button>
+    <p class="hint" id="fixAyuda">Si una línea entra antes o después de tiempo: la tocás, la volvés a marcar, y las demás no se mueven.</p>
     <button class="btn wide" id="btnSync">🎤 Sincronizar tap a tap</button>
     <button class="btn wide" id="btnClearTimings">Borrar tiempos de este tema</button>
     <p class="hint">Si el tema tiene audio cargado, la sincronización corre contra el audio real: los tiempos quedan exactos y sirven en cualquier dispositivo.</p>
@@ -521,7 +541,7 @@ const LS_DATA='atril.data.v2', LS_PREFS='atril.prefs.v2', LS_G='atril.gdrive.v1'
 const SCOPE='https://www.googleapis.com/auth/drive.appdata';
 const now = ()=>Date.now();
 // La versión de ESTA página. Va a la par del CACHE de atril-sw.js ('atril-vN'): se suben juntos.
-const VERSION = 20;
+const VERSION = 21;
 
 /* ============ datos ============ */
 const DEMO = {version:2, songs:[{
@@ -675,6 +695,7 @@ let lineEls=[], active=-1, audioURL=null, introEl=null;
 let yt=null, ytListo=false, ytId=null;
 
 function render(){
+  if(fixSong) fixCerrar(true);  // se cambió de tema corrigiendo: lo corregido queda
   $('#hTitle').textContent = cur ? cur.title : 'Sin temas';
   $('#hArtist').textContent = '';
   lyrics.innerHTML=''; lineEls=[];
@@ -721,7 +742,7 @@ function centrar(suave){
 function textoIntro(){
   if(!introEl) return;
   let t='♪ Intro';
-  const T0 = isKaraoke() && !document.body.classList.contains('syncing') ? cur.timings.find(x=>x!=null) : null;
+  const T0 = isKaraoke() && !document.body.classList.contains('syncing') ? (fixT||cur.timings).find(x=>x!=null) : null;
   if(T0!=null && T0-prefs.lead-clock>0) t+=' · entrás en '+Math.ceil(T0-prefs.lead-clock)+' s';
   if(introEl.textContent!==t) introEl.textContent=t;
 }
@@ -869,6 +890,7 @@ function setPlaying(v){
   wakeSegun();
   // sincronizando, el botón grande tiene que decir si sigue o está en pausa (p. ej. si se pausó el video)
   if(document.body.classList.contains('syncing')) actualizarTapLabel();
+  if(fixSong) fixPinta();
 }
 function tick(ts){
   rafId=requestAnimationFrame(tick);
@@ -909,7 +931,7 @@ function seek(t){
 // con el tiempo de la última de la estrofa, y como viene después, ganaba él: esa última se apagaba apenas
 // empezaba y la vista se iba a la estrofa siguiente. En la pausa entre estrofas sigue la última cantada.
 function lineaActual(){
-  const T=cur.timings, lead=prefs.lead; let i=-1;
+  const T=fixT||cur.timings, lead=prefs.lead; let i=-1;
   for(let k=0;k<T.length;k++) if(T[k]!=null && T[k]-lead<=clock && cur.lines[k].trim()) i=k;
   return i;
 }
@@ -1943,9 +1965,10 @@ $('#btnGAudio').onclick=()=>{ gcfg.audio=!gcfg.audio; saveG(); applyPrefs(); };
 
 /* ============ sincronizar tap a tap ============ */
 let syncIdx=0, syncMarks=[];
+let syncPedazo=false;  // se está rehaciendo una parte de un tema que ya tenía tiempos: los de después se conservan
 // El avance se guarda con cada toque: si se corta (se cierra la app, se toca ✕), se sigue desde ahí.
 const LS_SYNC='atril.sync.v1';
-function guardarAvance(){ try{ localStorage.setItem(LS_SYNC, JSON.stringify({id:cur.id, n:cur.lines.length, marcas:syncMarks, idx:syncIdx})); }catch(e){} }
+function guardarAvance(){ try{ localStorage.setItem(LS_SYNC, JSON.stringify({id:cur.id, n:cur.lines.length, marcas:syncMarks, idx:syncIdx, pedazo:syncPedazo})); }catch(e){} }
 function borrarAvance(){ try{ localStorage.removeItem(LS_SYNC); }catch(e){} }
 function avanceGuardado(){
   const p=load(LS_SYNC);  // si cambió la letra (otra cantidad de líneas), ya no sirve
@@ -1963,13 +1986,15 @@ function prepararSeguir(i){
 }
 // en pausa, tocar una línea de la letra: seguir desde ahí con los tiempos que ya tienen las de antes
 function seguirDesde(i){
-  const nuevas=[];
+  const nuevas=[]; let viejos=false;
   for(let k=0;k<i;k++){
     if(!cur.lines[k].trim()){ nuevas[k]=null; continue; }
     const t = typeof syncMarks[k]==='number' ? syncMarks[k] : (cur.timings && cur.timings[k]!=null ? cur.timings[k] : null);
     if(t==null){ alert('Para seguir desde esa línea, las de antes tienen que tener tiempo: guardá lo que marcaste, o empezá desde el principio.'); return; }
+    if(typeof syncMarks[k]!=='number') viejos=true;
     nuevas[k]=t;
   }
+  if(viejos) syncPedazo=true;
   syncMarks=nuevas; prepararSeguir(i); guardarAvance();
 }
 // Guardar a medias deja las líneas sin marcar con el tiempo de la última marcada: si al final hay
@@ -1984,15 +2009,16 @@ function corteGuardado(){
 }
 $('#btnSync').onclick=()=>{
   if(!cur) return;
+  if(fixSong) fixCerrar(true);
   closeS($('#sheetTema'));
-  syncMarks=[]; syncIdx=0; clock=0; setPlaying(false); seek(0);
+  syncMarks=[]; syncPedazo=false; syncIdx=0; clock=0; setPlaying(false); seek(0);
   updateClock(); document.body.classList.add('syncing'); atenuar();
   active=-2; highlight(-1); textoIntro();  // -2: que la intro quede marcada aunque ya estuviera en -1
   const p=avanceGuardado();
   if(p){
     const n=p.marcas.filter(v=>typeof v==='number').length;
     if(confirm('Quedó una sincronización a medias de este tema: '+n+' líneas marcadas.\n\n¿Seguís desde donde quedó? (Cancelar empieza de cero.)')){
-      syncMarks=p.marcas.map(v=>typeof v==='number' ? v : undefined); prepararSeguir(p.idx); return;
+      syncMarks=p.marcas.map(v=>typeof v==='number' ? v : undefined); syncPedazo=!!p.pedazo; prepararSeguir(p.idx); return;
     }
     borrarAvance();
   }
@@ -2059,11 +2085,113 @@ $('#syncSave').onclick=()=>{
   if(!syncMarks.some(v=>typeof v==='number')){ syncStop(); render(); return; }
   const T=cur.lines.map((l,i)=> typeof syncMarks[i]==='number' ? syncMarks[i] : null);
   let lastT=0;
-  for(let i=0;i<T.length;i++){ if(T[i]==null) T[i]=lastT; else lastT=T[i]; }
+  for(let i=0;i<T.length;i++){
+    if(T[i]==null){
+      const v = syncPedazo && i>=syncIdx && cur.timings ? cur.timings[i] : null;
+      T[i] = v!=null && v>lastT ? v : lastT;
+    }
+    lastT=T[i]=Math.max(T[i], lastT);  // un toque apurado no puede dejar una línea antes que la anterior
+  }
   cur.timings=T; cur.updatedAt=now();
   saveData(true); syncStop(); render(); renderList();
   gStat('Karaoke guardado.','ok');
 };
+/* ============ corregir una línea ============ */
+// Una línea corrida no obliga a sincronizar todo: se le borra el tiempo y se vuelve a marcar, o se la
+// corre de a 0,2 s. Trabaja sobre una copia (fixT), que es la que sigue el reloj mientras tanto; el
+// tema no cambia hasta "Listo".
+let fixSong=null, fixBase=null, fixT=null, fixIdx=-1, fixPrev=null, fixTocada=false, fixSigue=false;
+const fixFalta=()=>fixIdx>=0 && fixT[fixIdx]==null;  // elegida, esperando que la marquen
+// la línea con letra y con tiempo más cercana, para atrás (-1) o para adelante (1)
+function vecina(i, d){
+  for(let k=i+d; k>=0 && k<cur.lines.length; k+=d) if(cur.lines[k].trim() && fixT[k]!=null) return k;
+  return -1;
+}
+function fixElegir(i){
+  if(fixFalta()) fixT[fixIdx]=fixPrev;  // la que quedó sin marcar vuelve a su tiempo
+  if(lineEls[fixIdx]) lineEls[fixIdx].classList.remove('corr');
+  fixIdx=i; fixPrev=fixT[i]; fixT[i]=null; fixSigue=false;
+  lineEls[i].classList.add('corr');
+}
+function fixPinta(){
+  const falta=fixFalta(), nada=fixIdx<0, txt=nada ? '' : '«'+sinMarcas(cur.lines[fixIdx]).trim()+'»';
+  const t=nada||falta ? 0 : fixT[fixIdx];
+  $('#fixHint').textContent = nada ? 'Tocá en la letra la línea que está corrida.'
+    : falta ? (fixSigue ? 'La que sigue también estaba corrida. Marcá '+txt+' cuando empieza.' : 'Tocá el botón justo cuando empieza '+txt+'.')
+    : txt+' quedó en '+fmt(t)+','+(Math.floor(t*10+0.001)%10)+'. Si está bien, Listo. Si no, tocala de nuevo.';
+  $('#fixTap').textContent = falta ? (playing ? 'AHORA EMPIEZA' : '▶ SEGUIR') : (playing ? '⏸ PAUSA' : '▶ ESCUCHAR');
+  $('#fixAntes').disabled=$('#fixDesp').disabled=nada;
+}
+$('#btnFix').onclick=()=>{
+  if(!isKaraoke()) return;
+  if(fixSong) fixCerrar(true);
+  closeS($('#sheetTema'));
+  fixSong=cur; fixBase=cur.timings; fixT=cur.lines.map((l,i)=>cur.timings[i]==null?null:cur.timings[i]);
+  fixIdx=-1; fixPrev=null; fixTocada=false;
+  document.body.classList.add('corrigiendo'); setPlaying(false);
+};
+// tocar una línea: se le borra el tiempo y suena desde un poco antes, para volver a marcarla
+function fixTocar(i){
+  fixElegir(i);
+  const p=vecina(i,-1), a=p<0 ? 0 : fixT[p], t=fixPrev==null ? a : fixPrev;
+  seek(Math.max(0, t-a>30 ? t-15 : a-1));  // desde la anterior, salvo que haya un solo en el medio
+  centrar(true); setPlaying(true);
+}
+function fixPoner(t){ fixT[fixIdx]=Math.round(t*100)/100; fixTocada=true; }
+$('#fixTap').onclick=()=>{
+  if(!playing || !fixFalta()){
+    if(!playing && fixIdx>=0 && !fixFalta()) seek(Math.max(0, fixT[fixIdx]-3));
+    setPlaying(!playing); return;
+  }
+  const p=vecina(fixIdx,-1);
+  fixPoner(Math.max(clock-0.15, p<0 ? 0 : fixT[p]+0.1));
+  // si la de después quedó antes que ésta, también estaba corrida: se marca a continuación
+  const t=fixT[fixIdx], n=vecina(fixIdx,1);
+  if(n>=0 && fixT[n]<=t){ fixElegir(n); fixSigue=true; }
+  highlight(lineaActual()); fixPinta();
+};
+function fixMover(d){
+  if(fixIdx<0) return;
+  const p=vecina(fixIdx,-1), n=vecina(fixIdx,1), t=fixFalta() ? fixPrev : fixT[fixIdx];
+  if(t==null) return;
+  fixPoner(Math.max(Math.min(t+d, n<0 ? Infinity : fixT[n]-0.1), p<0 ? 0 : fixT[p]+0.1));
+  fixSigue=false; seek(Math.max(0, fixT[fixIdx]-3)); setPlaying(true);
+}
+$('#fixAntes').onclick=()=>fixMover(-0.2);
+$('#fixDesp').onclick=()=>fixMover(0.2);
+$('#fixBack').onclick=()=>seek(clock-5);
+$('#fixCancel').onclick=()=>{
+  if(fixTocada && !confirm('¿Salís sin guardar lo que corregiste?')) return;
+  fixCerrar(false); setPlaying(false); seek(clock);
+};
+$('#fixOk').onclick=()=>{
+  // sin marcar quedaría pegada a la anterior, y en el karaoke no se vería
+  if(fixSigue && fixFalta() && !confirm('Te falta marcar «'+sinMarcas(cur.lines[fixIdx]).trim()+'», que quedó antes que la anterior.\n\n¿Guardás igual?')) return;
+  fixCerrar(true); setPlaying(false); seek(clock);
+};
+function fixCerrar(guardar){
+  const s=fixSong, T=fixT;
+  if(fixFalta()) T[fixIdx]=fixPrev;
+  if(lineEls[fixIdx]) lineEls[fixIdx].classList.remove('corr');
+  fixSong=fixT=null; fixIdx=-1;
+  document.body.classList.remove('corrigiendo');
+  // si mientras tanto cambió la letra o llegó otra de Drive, estos tiempos ya no son de esa letra
+  if(!guardar || !fixTocada || s.timings!==fixBase || s.lines.length!==T.length) return;
+  // ninguna línea puede quedar antes que la anterior: al editar la letra los renglones se ordenan por
+  // tiempo y se mezclarían. Los vacíos, entre la línea de antes y la de después.
+  const letra=s.lines.map(l=>!!l.trim());
+  let ult=0;
+  T.forEach((t,i)=>{ if(letra[i]) ult=T[i]=Math.max(t==null ? 0 : t, ult); });
+  T.forEach((t,i)=>{
+    if(letra[i]) return;
+    let a=0, b=Infinity;
+    for(let k=i-1;k>=0;k--) if(letra[k]){ a=T[k]; break; }
+    for(let k=i+1;k<T.length;k++) if(letra[k]){ b=T[k]; break; }
+    T[i]=Math.min(Math.max(t==null ? a : t, a), b);
+  });
+  s.timings=T; s.updatedAt=now(); saveData(true);
+}
+
 $('#btnClearTimings').onclick=()=>{
   if(!cur||!cur.timings||!confirm('¿Borrar los tiempos de «'+cur.title+'»?\n\nLa letra queda, pero deja de ser karaoke.')) return;
   cur.timings=null; cur.updatedAt=now(); saveData(true); render(); renderList(); closeS($('#sheetTema'));
@@ -2091,7 +2219,7 @@ $('#btnCfg').onclick=()=>{
   $('#ajTitulo').textContent=cur.title;
   $('#ajKaraoke').className='status'+(k?' ok':'');
   $('#ajKaraoke').textContent = k ? 'Este tema ya tiene los tiempos puestos.' : 'Este tema todavía no tiene tiempos: la letra baja sola.';
-  $('#btnClearTimings').style.display = k?'':'none';
+  ['#btnClearTimings','#btnFix','#fixAyuda'].forEach(s=>$(s).style.display = k?'':'none');
   openS($('#sheetTema'));
 };
 $('#btnCfgGral').onclick=()=>{ applyPrefs(); $('#gClientId').value=gcfg.clientId; ctlInfo(); offInfo(); openS($('#sheetCfg')); };
@@ -2170,6 +2298,11 @@ stage.addEventListener('click', e=>{
     if(!playing && ln && ln.dataset.i!=null) seguirDesde(+ln.dataset.i);
     return;
   }
+  if(fixSong){
+    const ln=e.target.closest('.ln');
+    if(ln && ln.dataset.i!=null && !ln.classList.contains('blank')) fixTocar(+ln.dataset.i);
+    return;
+  }
   if(e.target.closest('.sigue')){ step(1); return; }
   const ln=e.target.closest('.ln');
   if(ln && ln===introEl){ seek(0); return; }  // tocar la intro vuelve al principio, como tocar una línea
@@ -2180,7 +2313,7 @@ stage.addEventListener('click', e=>{
   setPlaying(!playing);
 });
 stage.addEventListener('dblclick', ()=>{
-  if(!document.body.classList.contains('syncing')) $('#btnZen').click();
+  if(!document.body.classList.contains('syncing') && !fixSong) $('#btnZen').click();
 });
 
 let pinch0=0, fs0=0;
@@ -2242,7 +2375,7 @@ document.addEventListener('keydown',e=>{
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k=e.key;
   // el botón aprendido, si es para play/pausa (sincronizando marca la línea, como el pedal)
-  if(esTeclaAprendida(e) && prefs.ctlHace!=='sig' && !document.body.classList.contains('syncing')){
+  if(esTeclaAprendida(e) && prefs.ctlHace!=='sig' && !document.body.classList.contains('syncing') && !fixSong){
     if(document.querySelector('.sheet.open')) return;
     e.preventDefault();
     if(e.repeat || now()-ultimoPaso<400) return;
@@ -2255,11 +2388,12 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();
     if(e.repeat) return;  // pedal pisado: un solo paso
     if(document.body.classList.contains('syncing')){ $(sig ? '#syncTap' : '#syncUndo').click(); return; }
+    if(fixSong){ $(sig ? '#fixTap' : '#fixBack').click(); return; }
     if(now()-ultimoPaso<400) return;  // hay controles que mandan la tecla dos veces
     ultimoPaso=now(); step(sig ? 1 : -1);
     return;
   }
-  if(k===' '||k==='Enter'){ e.preventDefault(); document.body.classList.contains('syncing')? $('#syncTap').click() : setPlaying(!playing); }
+  if(k===' '||k==='Enter'){ e.preventDefault(); document.body.classList.contains('syncing')? $('#syncTap').click() : fixSong ? $('#fixTap').click() : setPlaying(!playing); }
   else if(k==='ArrowUp'){ e.preventDefault(); setVelocidad(velocidad()+5); }
   else if(k==='ArrowDown'){ e.preventDefault(); setVelocidad(velocidad()-5); }
   else if(k==='ArrowRight'){ e.preventDefault(); (isKaraoke()||hasAudio())? seek(clock+5) : (stage.scrollTop+=stage.clientHeight*0.4); }
@@ -2284,10 +2418,10 @@ if(window.ResizeObserver){
 // completa y el ancho. Con una altura fija le tapaba los botones.
 function medirBarra(){
   const s=document.body.classList.contains('syncing');
-  const alto = s ? $('.syncbar').offsetHeight+$('#syncHint').offsetHeight : $('footer').offsetHeight;
+  const alto = s ? $('.syncbar').offsetHeight+$('#syncHint').offsetHeight : $(fixSong ? '.fixbar' : 'footer').offsetHeight;
   document.documentElement.style.setProperty('--barra', alto+'px');
 }
-if(window.ResizeObserver){ const o=new ResizeObserver(medirBarra); ['footer','.syncbar','#syncHint'].forEach(s=>o.observe($(s))); }
+if(window.ResizeObserver){ const o=new ResizeObserver(medirBarra); ['footer','.syncbar','#syncHint','.fixbar'].forEach(s=>o.observe($(s))); }
 
 /* service worker: la app queda disponible sin internet */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){

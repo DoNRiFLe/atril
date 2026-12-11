@@ -1,7 +1,7 @@
 // Service worker del Atril: deja la app funcionando sin internet.
 // Subí el numero de version cuando cambie index.html (y VERSION ahi adentro) para forzar la
 // actualizacion en las tablets que ya la tengan instalada.
-const CACHE = 'atril-v20';
+const CACHE = 'atril-v21';
 const ARCHIVOS = [
   './',
   'index.html',
