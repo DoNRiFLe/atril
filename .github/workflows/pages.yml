@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.reintento.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -34,5 +34,17 @@ jobs:
           # no hay build: se publica el repo tal cual (sin los archivos que empiezan con punto)
           path: '.'
 
+      # GitHub a veces tarda en ver el archivo que acaba de recibir y falla con
+      # "No artifacts named github-pages": se espera un poco y, si falla, se reintenta
+      - run: sleep 10
+
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+
+      - id: reintento
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
