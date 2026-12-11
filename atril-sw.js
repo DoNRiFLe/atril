@@ -1,7 +1,7 @@
 // Service worker del Atril: deja la app funcionando sin internet.
-// Subí el numero de version cuando cambie letras.html para forzar la
+// Subí el numero de version cuando cambie index.html (y VERSION ahi adentro) para forzar la
 // actualizacion en las tablets que ya la tengan instalada.
-const CACHE = 'atril-v18';
+const CACHE = 'atril-v19';
 const ARCHIVOS = [
   './',
   'index.html',
@@ -36,8 +36,13 @@ self.addEventListener('fetch', (e) => {
 
   // red primero y cache como respaldo: asi al volver la conexion
   // la tablet toma la version nueva sola
+  // la pagina se pide sin confiar en la copia del navegador: GitHub Pages deja guardarla
+  // 10 minutos, y en ese rato se seguia abriendo la version vieja
+  const pedido = req.mode === 'navigate'
+    ? fetch(req.url, { cache: 'no-cache', redirect: 'manual' })
+    : fetch(req);
   e.respondWith(
-    fetch(req)
+    pedido
       .then((res) => {
         if (res && res.ok) {
           const copia = res.clone();

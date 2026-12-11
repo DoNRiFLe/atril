@@ -30,7 +30,7 @@ workflow `.github/workflows/pages.yml`. Push a `main` = publicado en ~2 minutos.
 | Dónde | Qué |
 |---|---|
 | `index.html` | La app entera |
-| `atril-sw.js` | Service worker: red primero, caché de respaldo. **Subir `CACHE` cuando cambie `index.html`**, siempre con la forma `'atril-vN'`: la app lee ese número para mostrar la versión y avisar si hay una nueva |
+| `atril-sw.js` | Service worker: red primero, caché de respaldo. **Subir `CACHE` cuando cambie `index.html`**, siempre con la forma `'atril-vN'`, **y a la par la `VERSION` de `index.html`**: la app compara su `VERSION` con el `CACHE` publicado para avisar si hay una nueva. Si quedan distintos, el aviso no se va nunca |
 | `atril.webmanifest` + `atril-*.png` | PWA, para instalarla en la tablet |
 | `tools/alinear.py` | Audio + letra → `.lrc`, con Whisper. Opcional, corre local |
 | `tools/servir.js` | Servidor estático de Node puro, sin dependencias |
@@ -46,10 +46,15 @@ workflow `.github/workflows/pages.yml`. Push a `main` = publicado en ~2 minutos.
   borrados: `temasDe()` los filtra. Si el grupo no está, la lista se ve en
   *Sin grupo*. Hasta la versión 17 era una sola, `data.show`: `migrarListas()`
   la pasa a una lista con id fijo `l0`, acá y en lo que llega de Drive.
+- **Todos los temas** muestra los que no están en ningún grupo
+  (`gruposDeCadaTema()`) y, plegados abajo, los que sí. Pedido del usuario:
+  pasar un tema a un grupo lo saca de la principal. Los de listas sin grupo
+  siguen a la vista, si no, no se podrían repartir.
 - **Lista en curso**: `prefs.lista`, la que siguen ⏮ ⏭. Es de cada dispositivo,
   no se sincroniza, y **no** es la que se está mirando en ☰ (`listaVer`) ni a
-  la que agrega el + (`destino`): mirar la de otra banda en pleno show no
-  puede cambiar qué tema sigue.
+  la que agrega el + (`prefs.destino`): mirar la de otra banda en pleno show no
+  puede cambiar qué tema sigue, y que ☰ muestre sola la lista en curso no
+  puede cambiar adónde van los temas.
 - **Audios**: IndexedDB, base `atril`, store `audio`, con el id del tema de
   clave. No van en `localStorage` ni en el respaldo `.json`.
 - **Preferencias**: `localStorage`, `atril.prefs.v2`.
@@ -152,6 +157,12 @@ puesto nunca se sube ni se exporta en claro** salvo con *Exportar sin cifrar*.
   falta para que el `.lrc` no pierda la separación). Como viene después, ganaba
   él: la última línea de cada estrofa se apagaba apenas empezaba y la vista se
   iba a la estrofa siguiente. `lineaActual()` nunca elige un renglón vacío.
+- **Que el + de *Todos los temas* agregara a la lista vieja.** El destino vivía
+  en memoria y ☰ lo pisaba con la lista en curso: después de cerrar y reabrir
+  el menú, los temas para el grupo nuevo iban a la lista de antes.
+- **Posiciones fijas arriba de la barra de abajo.** Su alto cambia (show,
+  pantalla completa, renglones): el video le tapaba los botones. Usar
+  `--barra`, que la mide `medirBarra()`.
 - **Que sincronizar con Drive reiniciara el tema que está sonando.** `gSync()`
   llamaba a `render()` ante cualquier cambio, y `render()` vuelve al principio:
   bastaba que volviera el wifi en pleno show. Ahora se redibuja sólo si cambió
@@ -177,5 +188,6 @@ puesto nunca se sube ni se exporta en claro** salvo con *Exportar sin cifrar*.
 ## Al tocar `index.html`
 
 1. Verificar que el JS parsea (`node --check` sobre el bloque `<script>`).
-2. Subir `CACHE` en `atril-sw.js`, o las tablets siguen con la versión vieja.
+2. Subir `CACHE` en `atril-sw.js` y `VERSION` en `index.html`, al mismo número,
+   o las tablets siguen con la versión vieja.
 3. Probar con `node tools/servir.js` antes de pushear.

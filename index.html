@@ -92,7 +92,7 @@
   .ctlbox label{font-size:13px;color:var(--dim);white-space:nowrap}
   #audioBox{display:none}
   #ytbox{
-    position:fixed; right:10px; bottom:76px; z-index:30; width:200px;
+    position:fixed; right:10px; bottom:calc(var(--barra,76px) + 10px); z-index:30; width:200px;  /* --barra: medirBarra() */
     border:1px solid var(--line); border-radius:10px; overflow:hidden;
     background:#000; display:none; box-shadow:0 6px 24px rgba(0,0,0,.4);
   }
@@ -127,8 +127,9 @@
   body.zen #btnPlay2{font-size:40px}
   body.zen footer .clock{font-size:24px}
   body.zen #btnZen{color:var(--danger)}
-  body.show #ytbox{bottom:100px}
-  body.zen #ytbox{bottom:130px}
+  /* con audio o video, la posición del tema va en un renglón propio y los botones quedan todos juntos abajo */
+  body.show #audioBox, body.zen #audioBox{order:-1; flex:1 1 100%}
+  #selDestino{border-color:var(--accent)}
 
   .sheet{
     position:fixed; inset:0; background:var(--bg); z-index:50;
@@ -413,16 +414,19 @@
 
     <hr>
     <h3>Control o pedal Bluetooth</h3>
-    <div class="row"><b style="flex:1">Botón para pasar de tema</b>
+    <div class="row"><b style="flex:1">Botón de otro control</b>
       <button class="btn" id="btnLearn">Aprender</button>
       <button class="btn" id="btnLearnOff">Olvidar</button>
+    </div>
+    <div class="row"><b style="flex:1">Ese botón hace</b>
+      <select id="selCtl" style="width:auto"><option value="play">Play / pausa</option><option value="sig">Tema siguiente</option></select>
     </div>
     <div class="status" id="ctlStatus"></div>
     <p class="hint">Los pedales pasa-páginas andan sin configurar nada: <b>Avanzar página</b> pasa al
     tema siguiente y <b>Retroceder página</b> vuelve al anterior (sincronizando, marcan y deshacen).
     Para otro control, tocá <b>Aprender</b> y apretá su botón. Los controles de selfie, como el del
-    trípode Xiaomi, mandan <i>subir volumen</i>, y Android casi siempre se queda con esa tecla: si al
-    aprender no aparece nada, es eso.</p>
+    trípode Xiaomi, mandan <i>subir volumen</i>, y Chrome no le pasa esa tecla a ninguna página. Para
+    usarlo igual, la app gratuita <b>Key Mapper</b> puede hacer que ese botón toque el ▶ de la pantalla.</p>
 
     <hr>
     <h3>Google Drive</h3>
@@ -499,6 +503,8 @@ const $ = s => document.querySelector(s);
 const LS_DATA='atril.data.v2', LS_PREFS='atril.prefs.v2', LS_G='atril.gdrive.v1';
 const SCOPE='https://www.googleapis.com/auth/drive.appdata';
 const now = ()=>Date.now();
+// La versión de ESTA página. Va a la par del CACHE de atril-sw.js ('atril-vN'): se suben juntos.
+const VERSION = 19;
 
 /* ============ datos ============ */
 const DEMO = {version:2, songs:[{
@@ -508,7 +514,7 @@ const DEMO = {version:2, songs:[{
 }], grupos:[], listas:[], updatedAt:0};
 
 let data = migrate(load(LS_DATA)) || DEMO;
-let prefs = Object.assign({fs:44, speed:45, theme:'dark', dim:true, wake:true, lead:0.3, last:null, tab:null, ctl:null, lista:null, cerrados:{}}, load(LS_PREFS)||{});
+let prefs = Object.assign({fs:44, speed:45, theme:'dark', dim:true, wake:true, lead:0.3, last:null, tab:null, ctl:null, ctlHace:'play', lista:null, cerrados:{}}, load(LS_PREFS)||{});
 let gcfg  = Object.assign({clientId:'', token:'', exp:0, auto:true, audio:true, fileId:'', lastSync:0}, load(LS_G)||{});
 let cur = null;
 
@@ -927,25 +933,34 @@ function setFs(v){ prefs.fs=Math.max(20,Math.min(200,Math.round(v))); applyPrefs
 
 /* ============ lista ============ */
 let listaVer=null;   // la lista abierta en ☰; null: se ven los grupos
-let destino=null;    // la lista a la que agrega el + de Todos los temas
+let verAgrupados=false;   // en Todos los temas, si se despliegan los que ya están en un grupo
 function renderList(){
   const tab=prefs.tab || (vivos(data.listas).length?'show':'todos');
   prefs.tab=tab;  // queda fija: agregar el primer tema no te cambia de pestaña
   const l=listaPorId(listaVer); if(!l) listaVer=null;
-  if(!listaPorId(destino)) destino=null;
+  if(!listaPorId(prefs.destino)) prefs.destino=null;
   const ver=(id, si)=>{ $(id).style.display = si ? '' : 'none'; };
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
-  ver('#search', tab==='todos'); ver('#agregaA', tab==='todos' && vivos(data.listas).length);
+  ver('#search', tab==='todos'); ver('#agregaA', tab==='todos' && (vivos(data.listas).length || vivos(data.grupos).length));
   ver('#listaHead', tab==='show' && l); ver('#showTools', tab==='show' && l);
   ver('#gruposTools', tab==='show' && !l);
   const box=$('#songs'); box.innerHTML='';
   if(tab==='show'){ if(l) renderLista(box, l); else renderGrupos(box); return; }
   pintarDestinos();
-  const d=listaPorId(destino), q=$('#search').value.trim().toLowerCase();
-  live()
-    .filter(s=>!q || (s.title+' '+(s.artist||'')+' '+s.lines.map(sinMarcas).join(' ')).toLowerCase().includes(q))
-    .forEach(s=>box.appendChild(filaTema(s, 0, 0, d)));
-  if(!box.children.length) box.innerHTML='<p class="hint">Nada por acá.</p>';
+  const d=listaPorId(prefs.destino), q=$('#search').value.trim().toLowerCase();
+  const T=live().filter(s=>!q || (s.title+' '+(s.artist||'')+' '+s.lines.map(sinMarcas).join(' ')).toLowerCase().includes(q));
+  // pasar un tema a un grupo lo saca de acá: quedan los que faltan repartir, y los demás plegados abajo
+  // (hacen falta para otra fecha u otra banda). Buscando aparecen todos.
+  const G=gruposDeCadaTema(), sueltos=T.filter(s=>!G[s.id]), agrupados=T.filter(s=>G[s.id]);
+  sueltos.forEach(s=>box.appendChild(filaTema(s, 0, 0, d)));
+  if(!T.length) box.innerHTML='<p class="hint">Nada por acá.</p>';
+  else if(!sueltos.length && !q) box.innerHTML='<p class="hint">Todos tus temas ya están en algún grupo.</p>';
+  if(!agrupados.length) return;
+  if(!q) box.appendChild(botonFila((verAgrupados?'▾':'▸')+' Ya están en un grupo ('+agrupados.length+')', 'Mostrar u ocultar los temas que ya están en un grupo', 'btn wide',
+    ()=>{ verAgrupados=!verAgrupados; renderList(); }));
+  if(verAgrupados || q) agrupados.forEach(s=>{
+    const f=filaTema(s, 0, 0, d); f.querySelector('.meta span').textContent+=' · en '+G[s.id].join(', '); box.appendChild(f);
+  });
 }
 // los temas de una lista, en orden
 function renderLista(box, l){
@@ -997,10 +1012,12 @@ function botonFila(txt, titulo, clase, fn){
 // "El + agrega a …", con el grupo adelante: dos bandas pueden tener una lista el mismo día
 function pintarDestinos(){
   const sel=$('#selDestino'); sel.innerHTML='<option value="">— elegí una lista —</option>';
-  gruposConListas().forEach(({L})=>L.forEach(l=>{
-    const o=document.createElement('option'); o.value=l.id; o.textContent=conGrupo(l); sel.appendChild(o);
-  }));
-  sel.value=destino||''; $('#btnVerLista').disabled=!destino;
+  const opcion=(v, txt)=>{ const o=document.createElement('option'); o.value=v; o.textContent=txt; sel.appendChild(o); };
+  gruposConListas().forEach(({g, L})=>{
+    L.forEach(l=>opcion(l.id, conGrupo(l)+' ('+temasDe(l).length+')'));
+    if(!L.length) opcion('g:'+g.id, g.nombre+', lista nueva…');  // un grupo todavía sin listas
+  });
+  sel.value=prefs.destino||''; $('#btnVerLista').disabled=!prefs.destino;
 }
 let movido=null;
 // n: el número en la lista l (de total), o 0 en Todos los temas (ahí l es la lista a la que agrega el +)
@@ -1036,7 +1053,7 @@ function filaTema(s, n, total, l){
   }
   else if(enLista) d.appendChild(boton('✓', 'Está en la lista elegida: tocá para sacarlo', 'btn on', sacar));
   else d.appendChild(boton('+', 'Agregar al final de la lista elegida', 'btn', ()=>{
-    if(!l){ alert(vivos(data.listas).length ? 'Primero elegí arriba a qué lista agregarlo.' : 'Primero armá una lista: en Listas, + Grupo y después + Lista.'); return; }
+    if(!l){ alert(vivos(data.listas).length || vivos(data.grupos).length ? 'Primero elegí arriba a qué lista agregarlo.' : 'Primero armá un grupo: en Listas, + Grupo.'); return; }
     setTemas(l, l.ids.concat(s.id)); renderList();
   }));
   d.appendChild(boton('✎', 'Editar', 'btn ghost', ()=>openEdit(s)));
@@ -1076,6 +1093,8 @@ function arrastrar(ev, fila, l){
 // mezclan uno por uno como los temas: gana el updatedAt más nuevo y los borrados van con deleted:true.
 // La lista en curso (prefs.lista: la que siguen ⏮ ⏭) es de cada dispositivo, y no es la que se está
 // mirando en ☰ (listaVer): mirar la lista de otra banda en pleno show no cambia qué tema sigue.
+// El + de Todos los temas agrega a otra más (prefs.destino): la última que se abrió o se eligió a propósito.
+// Se guarda, y que ☰ muestre sola la lista en curso no la cambia: si no, los temas iban a la lista vieja.
 function vivos(a){ return a.filter(x=>!x.deleted); }
 function cuantos(n, uno, varios){ return n+' '+(n===1?uno:varios); }
 function listaPorId(id){ return (id && data.listas.find(l=>l.id===id && !l.deleted)) || null; }
@@ -1097,6 +1116,12 @@ function fechaCorta(f){
 function nombreLista(l){ return [fechaCorta(l.fecha), l.nombre].filter(Boolean).join(' · ') || 'Lista sin nombre'; }
 function conGrupo(l){ return (vivos(data.grupos).some(x=>x.id===l.grupo) ? nombreGrupo(l)+', ' : '')+nombreLista(l); }
 function nombreGrupo(l){ const g=vivos(data.grupos).find(x=>x.id===l.grupo); return g ? g.nombre : 'Sin grupo'; }
+// para cada tema, los nombres de los grupos que lo tienen en alguna lista. Las de "Sin grupo" no cuentan.
+function gruposDeCadaTema(){
+  const r={};
+  gruposConListas().forEach(({g, L})=>{ if(g.id) L.forEach(l=>l.ids.forEach(id=>{ r[id]=r[id]||[]; if(!r[id].includes(g.nombre)) r[id].push(g.nombre); })); });
+  return r;
+}
 // los grupos por nombre, cada uno con sus listas (la fecha más nueva arriba; sin fecha, al final). Las de
 // un grupo que ya no está no se pierden: quedan en "Sin grupo".
 function gruposConListas(){
@@ -1108,14 +1133,16 @@ function gruposConListas(){
   return r;
 }
 function irArriba(){ $('#sheetList .body').scrollTop=0; }
-function verLista(l){ listaVer=destino=l.id; prefs.tab='show'; savePrefs(); renderList(); irArriba(); }
+function verLista(l){ listaVer=prefs.destino=l.id; prefs.tab='show'; savePrefs(); renderList(); irArriba(); }
 
 function nombrarGrupo(g){
   const n=(prompt(g ? 'Nombre del grupo' : 'Nombre del grupo (la banda o el proyecto)', g ? g.nombre : '')||'').trim();
   if(!n) return;
   if(vivos(data.grupos).some(x=>x!==g && x.nombre.toLowerCase()===n.toLowerCase())){ alert('Ya hay un grupo «'+n+'».'); return; }
-  if(!g){ g={id:uid(), deleted:false}; data.grupos.push(g); }
+  const nuevo=!g;
+  if(nuevo){ g={id:uid(), deleted:false}; data.grupos.push(g); prefs.destino=null; }
   cambiar(g, {nombre:n}); renderList();
+  if(nuevo) abrirLista(null, g.id);  // un grupo solo no sirve: de una, su primera lista
 }
 function borrarGrupo(g, n){
   if(!confirm('¿Borrar el grupo «'+g.nombre+'»?'+(n ? '\n\n'+(n===1?'Su lista queda':'Sus '+n+' listas quedan')+' en «Sin grupo».' : ''))) return;
@@ -1124,9 +1151,13 @@ function borrarGrupo(g, n){
 $('#btnGrupoNuevo').onclick=()=>nombrarGrupo(null);
 $('#btnGrupos').onclick=()=>{ listaVer=null; renderList(); irArriba(); };
 $('#btnListaEd').onclick=()=>abrirLista(listaPorId(listaVer));
-$('#btnAgregarTemas').onclick=()=>{ destino=listaVer; prefs.tab='todos'; savePrefs(); renderList(); irArriba(); };
-$('#selDestino').onchange=e=>{ destino=e.target.value||null; renderList(); };
-$('#btnVerLista').onclick=()=>{ const l=listaPorId(destino); if(l) verLista(l); };
+$('#btnAgregarTemas').onclick=()=>{ prefs.destino=listaVer; prefs.tab='todos'; savePrefs(); renderList(); irArriba(); };
+$('#selDestino').onchange=e=>{
+  const v=e.target.value;
+  if(v.startsWith('g:')) abrirLista(null, v.slice(2)); else prefs.destino=v||null;
+  savePrefs(); renderList();
+};
+$('#btnVerLista').onclick=()=>{ const l=listaPorId(prefs.destino); if(l) verLista(l); };
 
 // formulario de una lista. l: la que se edita, o null para una nueva en ese grupo (con los temas de copia)
 let editLista=null, copiaIds=[];
@@ -1147,9 +1178,11 @@ $('#btnLiSave').onclick=()=>{
   const nombre=$('#liNombre').value.trim(), fecha=$('#liFecha').value||null, grupo=$('#liGrupo').value||null;
   if(!nombre && !fecha){ alert('Ponele una fecha o un nombre.'); return; }
   let l=editLista;
+  const vacia=!l && !copiaIds.length;
   if(!l){ l={id:uid(), ids:copiaIds, deleted:false}; data.listas.push(l); }
   cambiar(l, {nombre, fecha, grupo});
   closeS($('#sheetLista')); verLista(l);
+  if(vacia) $('#btnAgregarTemas').click();  // recién creada: derecho a ponerle temas
 };
 $('#btnLiDup').onclick=()=>{ if(editLista) abrirLista(null, editLista.grupo, editLista); };
 $('#btnLiDel').onclick=()=>{
@@ -2028,7 +2061,8 @@ $('#btnBack').onclick=()=>{ if(isKaraoke()||hasAudio()) seek(clock-5); else stag
 $('#btnReset').onclick=resetAll;
 $('#btnList').onclick=()=>{
   // tocando una lista, ☰ la abre entera, con el tema actual a la vista
-  if(cur && showList().includes(cur)){ prefs.tab='show'; listaVer=destino=prefs.lista; }
+  if(cur && showList().includes(cur)){ prefs.tab='show'; listaVer=prefs.lista; }
+  verAgrupados=false;
   renderList(); openS($('#sheetList'));
   const a=$('#songs .actual'); if(a) a.scrollIntoView({block:'center'});
 };
@@ -2136,9 +2170,11 @@ function esTeclaAprendida(e){
   const t=prefs.ctl;
   return !!t && (t.key && t.key!=='Unidentified' ? e.key===t.key : e.keyCode===t.keyCode);
 }
+function ctlHace(){ return prefs.ctlHace==='sig' ? 'pasa al tema siguiente' : 'le da play y pausa al tema'; }
 function ctlInfo(msg, cls){
   const el=$('#ctlStatus'); el.className='status '+(cls||'');
-  el.textContent = msg || (prefs.ctl ? 'Aprendido: «'+nombreTecla(prefs.ctl)+'» pasa al tema siguiente.' : 'Sin botón aprendido.');
+  el.textContent = msg || (prefs.ctl ? 'Aprendido: «'+nombreTecla(prefs.ctl)+'» '+ctlHace()+'.' : 'Sin botón aprendido.');
+  $('#selCtl').value=prefs.ctlHace;
 }
 $('#btnLearn').onclick=e=>{
   e.currentTarget.blur();  // si no, un control que mande Enter volvería a tocar este botón
@@ -2146,14 +2182,15 @@ $('#btnLearn').onclick=e=>{
   ctlInfo('Apretá ahora el botón del control…');
   aprendiendo=setTimeout(()=>{
     aprendiendo=0;
-    ctlInfo('No llegó ninguna tecla. Si es un control de selfie, Android se queda con ese botón (es «subir volumen») y la app no lo ve: hace falta un pedal o un control que mande Avanzar página.','err');
+    ctlInfo('No llegó ninguna tecla. Si es un control de selfie, su botón es «subir volumen» y Chrome no se lo pasa a la página. Se puede usar igual con la app gratuita Key Mapper.','err');
   }, 10000);
 };
+$('#selCtl').onchange=e=>{ prefs.ctlHace=e.target.value; savePrefs(); ctlInfo(); };
 $('#btnLearnOff').onclick=()=>{ prefs.ctl=null; savePrefs(); ctlInfo(); };
 function aprender(e){
   clearTimeout(aprendiendo); aprendiendo=0;
   prefs.ctl={key:e.key, code:e.code, keyCode:e.keyCode}; savePrefs();
-  ctlInfo('Listo: «'+nombreTecla(prefs.ctl)+'» pasa al tema siguiente.','ok');
+  ctlInfo('Listo: «'+nombreTecla(prefs.ctl)+'» '+ctlHace()+'.','ok');
 }
 function offInfo(){
   const el=$('#offInfo');
@@ -2176,6 +2213,14 @@ document.addEventListener('keydown',e=>{
   }
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k=e.key;
+  // el botón aprendido, si es para play/pausa (sincronizando marca la línea, como el pedal)
+  if(esTeclaAprendida(e) && prefs.ctlHace!=='sig' && !document.body.classList.contains('syncing')){
+    if(document.querySelector('.sheet.open')) return;
+    e.preventDefault();
+    if(e.repeat || now()-ultimoPaso<400) return;
+    ultimoPaso=now(); setPlaying(!playing);
+    return;
+  }
   const sig=esTeclaAprendida(e) || T_SIG.includes(k), ant=T_ANT.includes(k);
   if(sig || ant){
     if(document.querySelector('.sheet.open')) return;  // en los menús, las teclas hacen lo de siempre
@@ -2199,7 +2244,7 @@ document.addEventListener('keydown',e=>{
 /* ============ arranque ============ */
 cur = live().find(s=>s.id===prefs.last) || live()[0] || null;
 if(prefs.lista==null && listaPorId('l0')) prefs.lista='l0';  // recién actualizada: sigue en curso la lista que había
-destino=prefs.lista;
+if(prefs.destino===undefined) prefs.destino=prefs.lista;
 applyPrefs(); pinUI(); render(); rafId=requestAnimationFrame(tick);
 // pantalla completa, girar la tablet: se recalcula el tope de la letra y se reacomoda la línea actual
 if(window.ResizeObserver){
@@ -2207,27 +2252,31 @@ if(window.ResizeObserver){
   new ResizeObserver(()=>{ cancelAnimationFrame(rz); rz=requestAnimationFrame(()=>{ ajustarFs(); centrar(false); }); }).observe(stage);
 }
 
+// el video va apoyado arriba de la barra de abajo, mida lo que mida: cambia con el show, la pantalla
+// completa y el ancho. Con una altura fija le tapaba los botones.
+function medirBarra(){
+  const s=document.body.classList.contains('syncing');
+  const alto = s ? $('.syncbar').offsetHeight+$('#syncHint').offsetHeight : $('footer').offsetHeight;
+  document.documentElement.style.setProperty('--barra', alto+'px');
+}
+if(window.ResizeObserver){ const o=new ResizeObserver(medirBarra); ['footer','.syncbar','#syncHint'].forEach(s=>o.observe($(s))); }
+
 /* service worker: la app queda disponible sin internet */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('atril-sw.js').catch(()=>{});
 }
 wakeSegun();
 
-/* versión: el número del CACHE de atril-sw.js ('atril-vN'). Una app que quedó abierta no se entera
-   sola de que se publicó otra: se fija al volver a la pantalla, al recuperar internet y cada 15 min. */
-let versionApp=null;
+/* versión: una app que quedó abierta no se entera sola de que se publicó otra. Compara su VERSION con el
+   CACHE del atril-sw.js publicado, al volver a la pantalla, al recuperar internet y cada 15 min. */
+$('#verInfo').textContent=VERSION;
 async function versionPublicada(){
   try{ const r=await fetch('atril-sw.js', {cache:'no-store'}); const m=(await r.text()).match(/CACHE\s*=\s*'atril-v(\d+)'/); return m ? +m[1] : null; }
   catch(e){ return null; }
 }
-async function versionGuardada(){
-  try{ const v=(await caches.keys()).map(k=>/^atril-v(\d+)$/.exec(k)).filter(Boolean).map(m=>+m[1]); return v.length ? Math.max(...v) : null; }
-  catch(e){ return null; }
-}
 async function chequearVersion(){
   const v=await versionPublicada();
-  if(versionApp==null){ versionApp = v!=null ? v : await versionGuardada(); $('#verInfo').textContent = versionApp!=null ? versionApp : '—'; return; }
-  if(v!=null && v>versionApp) $('#avisoVersion').style.display='';
+  if(v!=null && v>VERSION) $('#avisoVersion').style.display='';
 }
 $('#btnActualizar').onclick=()=>location.reload();
 $('#btnAvisoNo').onclick=()=>{ $('#avisoVersion').style.display='none'; };

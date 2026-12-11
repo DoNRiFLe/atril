@@ -137,10 +137,16 @@ no cambian los tiempos del karaoke. Se borran como cualquier letra.
 Un **grupo** por cada banda o proyecto, y adentro una **lista** por cada fecha.
 Los temas son los mismos para todos: un tema puede estar en varias listas.
 
-1. **☰ → Listas → + Grupo**: el nombre de la banda.
-2. **+ Lista** en ese grupo: la fecha, un nombre (el lugar, *ensayo*), o los dos.
-3. **+ Agregar temas**: te lleva a *Todos los temas*; tocá **+** en cada uno, en
-   el orden en que los van a tocar. Arriba dice a qué lista se agregan.
+1. **☰ → Listas → + Grupo**: el nombre de la banda. Te pide ahí nomás su primera
+   lista: la fecha, un nombre (el lugar, *ensayo*), o los dos. Para las
+   siguientes, **+ Lista** en ese grupo.
+2. Te lleva a *Todos los temas*: tocá **+** en cada uno, en el orden en que los
+   van a tocar. Arriba dice a qué lista se agregan (**El + agrega a**), y ahí
+   mismo se cambia. Para sumar más después, **+ Agregar temas** en la lista.
+
+*Todos los temas* muestra los que todavía no están en ningún grupo: al pasar uno
+a un grupo, se va de ahí. Los que ya pasaste quedan abajo, en **Ya están en un
+grupo**, para sumarlos a otra fecha o a otra banda; buscando aparecen todos.
 
 Dentro de una lista, los movés de a un lugar con **▲ ▼** (o arrastrando desde
 **≡**) y los sacás con **−**. Con **✎** le cambiás la fecha, el nombre o el
@@ -192,11 +198,16 @@ que cambian de tema sin configurar nada. Los que mandan flechas o espacio
 también sirven, con lo de la tabla de arriba.
 
 Para cualquier otro control: ⚙ → *Control o pedal Bluetooth* → *Aprender*, y
-apretás su botón; desde ahí ese botón pasa al tema siguiente. Si no aparece
-nada, la tecla no le llega al navegador. Es lo que pasa con los controles de
-selfie (como el del trípode Xiaomi): mandan *subir volumen*, y Android casi
-siempre se queda con esa tecla. En ese caso hace falta un pasador de páginas
-Bluetooth, o una app que remapee el botón.
+apretás su botón. En *Ese botón hace* elegís si le da **play / pausa** al tema o
+si pasa al **tema siguiente**.
+
+Si al aprender no aparece nada, la tecla no le llega al navegador. Es lo que
+pasa con los controles de selfie, como el del trípode Xiaomi: mandan *subir
+volumen*, y Chrome no le pasa esa tecla a ninguna página. Se puede usar igual
+con una app que convierta ese botón en un toque en la pantalla, como **Key
+Mapper** (gratuita): se le indica el botón del trípode, la acción *tocar la
+pantalla*, y el punto donde está el ▶ grande, que en todos los temas cae en el
+mismo lugar.
 
 ## Sincronizar con Google Drive
 
