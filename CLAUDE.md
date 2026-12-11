@@ -113,6 +113,11 @@ tocar muestra cuántos segundos faltan para entrar.
 de abajo se agranda, pierde el deslizador de velocidad y suma una pausa grande
 (`#btnPlay2`); los temas de autoscroll tienen 🐢 / 🐇 (`#velShow`).
 
+**Dos ⚙**: el de adentro del tema (`#sheetTema`) tiene sólo lo de ese tema
+(sincronizar, borrar tiempos, editar); el de ☰ (`#sheetCfg`), lo que vale para
+todos (Drive, PIN, control Bluetooth, pantalla, versión). Pedido del usuario: un
+ajuste nuevo va en el que corresponda, nunca en los dos.
+
 **Pantalla encendida** (`prefs.wake`): el wake lock se pide mientras la app está
 a la vista (`wakeSegun()`), no sólo mientras corre un tema: entre tema y tema
 la tablet no se tiene que bloquear en el show.

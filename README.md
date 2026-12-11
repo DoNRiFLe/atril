@@ -28,7 +28,7 @@ completa y anda en modo avión.
    pantalla de inicio*.
 2. Todavía con wifi, cargá los temas (☁ desde Drive, o *Importar*) y abrí una
    vez los que tienen audio, para que el audio quede en la tablet.
-3. ⚙ → *Sin internet* tiene que decir *Lista*. Desde ahí abrilo siempre con el
+3. ☰ → ⚙ → *Sin internet* tiene que decir *Lista*. Desde ahí abrilo siempre con el
    ícono.
 
 Los temas quedan guardados **por dirección**: lo que cargues entrando por
@@ -76,7 +76,7 @@ tienen derechos de autor: son para usarlas vos, no para publicarlas.
 
 ## Ponerle los tiempos
 
-**Con el audio cargado**, ⚙ → *Sincronizar tap a tap*: el primer toque arranca
+**Con el audio cargado**, abrí el tema y tocá su ⚙ → *Sincronizar tap a tap*: el primer toque arranca
 el tema y queda en la **intro**; recién cuando entra la voz tocás para la 1ª
 línea, y después una vez por línea. Tres minutos y queda clavado. El ↶ deshace
 y rebobina para volver a escuchar esa parte.
@@ -197,7 +197,7 @@ Los pedales pasa-páginas mandan *Avanzar página* y *Retroceder página*, así
 que cambian de tema sin configurar nada. Los que mandan flechas o espacio
 también sirven, con lo de la tabla de arriba.
 
-Para cualquier otro control: ⚙ → *Control o pedal Bluetooth* → *Aprender*, y
+Para cualquier otro control: ☰ → ⚙ → *Control o pedal Bluetooth* → *Aprender*, y
 apretás su botón. En *Ese botón hace* elegís si le da **play / pausa** al tema o
 si pasa al **tema siguiente**.
 
@@ -213,14 +213,14 @@ mismo lugar.
 
 Opcional, para que la tablet y la computadora compartan los mismos temas.
 Necesita un Client ID propio: los pasos están dentro de la app, en
-⚙ → *Google Drive* → *Configurar Client ID*.
+☰ → ⚙ → *Google Drive* → *Configurar Client ID*.
 
 Usa el scope `drive.appdata`, o sea una carpeta privada que sólo ve esta app.
 No puede leer ni tocar el resto de tus archivos.
 
 ## Respaldo cifrado con PIN
 
-Opcional. Con ⚙ → *Respaldo cifrado* → *Poner PIN*, el `.json` que exportás y
+Opcional. Con ☰ → ⚙ → *Respaldo cifrado* → *Poner PIN*, el `.json` que exportás y
 la copia de Drive se guardan cifrados (AES-256, con una clave que sale del
 PIN). Sin el PIN no se pueden leer.
 
@@ -243,7 +243,7 @@ Está en GitHub Pages, publicado por el workflow `.github/workflows/pages.yml`
 (*Settings* → *Pages* → *Source*: **GitHub Actions**): cada push a `main` queda
 en línea en un par de minutos. Cualquier otro hosting estático sirve igual.
 
-En ⚙ → *Versión* se ve cuál tiene el dispositivo. Si se publica una nueva con
+En ☰ → ⚙ → *Versión* se ve cuál tiene el dispositivo. Si se publica una nueva con
 la app abierta, aparece arriba *Hay una versión nueva del Atril → Actualizar*.
 
 El contenido que cargues (letras, audios, tiempos) queda en tu dispositivo:

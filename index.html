@@ -196,8 +196,8 @@
   body.syncing footer{display:none}
   .syncbar .big{flex:1 1 auto; background:var(--accent); color:#111; border-radius:12px; padding:18px; font-size:18px; font-weight:800; text-align:center}
   .synchint{position:absolute; left:0; right:0; bottom:100%; padding:8px 12px; background:var(--panel); border-top:1px solid var(--line); font-size:14px; color:var(--dim); text-align:center}
-  #cloudDot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto}
-  #cloudDot.on{background:var(--ok)} #cloudDot.busy{background:var(--accent)} #cloudDot.err{background:var(--danger)}
+  .nube{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .nube.on{background:var(--ok)} .nube.busy{background:var(--accent)} .nube.err{background:var(--danger)}
 </style>
 </head>
 <body>
@@ -208,12 +208,12 @@
   <button class="btn ghost" id="btnAvisoNo" title="Ahora no">✕</button>
 </div>
 <header>
-  <button class="btn ghost" id="btnList" title="Temas">☰</button>
+  <button class="btn ghost" id="btnList" title="Temas y ajustes">☰<span class="nube"></span></button>
   <div class="title"><span id="hTitle">—</span><small id="hArtist"></small></div>
   <button class="btn" id="btnMinus">A−</button>
   <button class="btn" id="btnPlus">A+</button>
   <button class="btn" id="btnPlay">▶</button>
-  <button class="btn ghost" id="btnCfg">⚙<span id="cloudDot"></span></button>
+  <button class="btn ghost" id="btnCfg" title="Ajustes de este tema">⚙</button>
 </header>
 
 <div id="stage"><div id="lyrics"></div><div id="empty" style="display:none"></div></div>
@@ -258,6 +258,7 @@
     <button class="btn" id="btnFull" title="Pantalla completa: sin pestañas ni barra del navegador">⛶</button>
     <button class="btn" id="btnCloudSync" title="Sincronizar con Drive">☁</button>
     <button class="btn" id="btnNew">+ Nuevo</button>
+    <button class="btn ghost" id="btnCfgGral" title="Ajustes generales">⚙<span class="nube"></span></button>
   </header>
   <div class="body">
     <div class="row tabs">
@@ -380,14 +381,32 @@
   </div>
 </div>
 
-<!-- Ajustes -->
+<!-- Ajustes de un tema: el ⚙ de adentro del tema. Lo que vale para todos va en sheetCfg -->
+<div class="sheet" id="sheetTema">
+  <header>
+    <button class="btn ghost" data-close>✕</button>
+    <div class="title"><span id="ajTitulo"></span><small>Ajustes de este tema</small></div>
+  </header>
+  <div class="body">
+    <h3>Karaoke</h3>
+    <div class="status" id="ajKaraoke"></div>
+    <button class="btn wide" id="btnSync">🎤 Sincronizar tap a tap</button>
+    <button class="btn wide" id="btnClearTimings">Borrar tiempos de este tema</button>
+    <p class="hint">Si el tema tiene audio cargado, la sincronización corre contra el audio real: los tiempos quedan exactos y sirven en cualquier dispositivo.</p>
+    <hr>
+    <h3>Letra, audio y video</h3>
+    <button class="btn wide" id="btnEditarTema">✎ Editar este tema</button>
+  </div>
+</div>
+
+<!-- Ajustes generales: el ⚙ de ☰ -->
 <div class="sheet" id="sheetCfg">
   <header>
     <button class="btn ghost" data-close>✕</button>
-    <div class="title">Ajustes</div>
+    <div class="title">Ajustes<small>Valen para todos los temas</small></div>
   </header>
   <div class="body">
-    <div class="row"><b style="flex:1">Tema</b>
+    <div class="row"><b style="flex:1">Colores</b>
       <button class="btn" data-theme-set="dark">Oscuro</button>
       <button class="btn" data-theme-set="light">Claro</button>
     </div>
@@ -406,11 +425,9 @@
       <div class="row"><b style="flex:1">Adelanto de la línea</b><span id="leadVal" class="clock"></span></div>
       <input type="range" id="leadRange" min="0" max="150" step="5">
       <p class="hint">Cuánto antes se resalta cada línea, para llegar a leerla. Se aplica
-      al reproducir, así que lo cambiás cuando querés sin volver a sincronizar.</p>
+      al reproducir, así que lo cambiás cuando querés sin volver a sincronizar. Para ponerle los
+      tiempos a un tema, abrilo y tocá su ⚙.</p>
     </div>
-    <button class="btn wide" id="btnSync">🎤 Sincronizar tap a tap</button>
-    <button class="btn wide" id="btnClearTimings">Borrar tiempos de este tema</button>
-    <p class="hint">Si el tema tiene audio cargado, la sincronización corre contra el audio real: los tiempos quedan exactos y sirven en cualquier dispositivo.</p>
 
     <hr>
     <h3>Control o pedal Bluetooth</h3>
@@ -504,7 +521,7 @@ const LS_DATA='atril.data.v2', LS_PREFS='atril.prefs.v2', LS_G='atril.gdrive.v1'
 const SCOPE='https://www.googleapis.com/auth/drive.appdata';
 const now = ()=>Date.now();
 // La versión de ESTA página. Va a la par del CACHE de atril-sw.js ('atril-vN'): se suben juntos.
-const VERSION = 19;
+const VERSION = 20;
 
 /* ============ datos ============ */
 const DEMO = {version:2, songs:[{
@@ -1493,7 +1510,7 @@ function esCifrado(o){ return !!(o && typeof o==='object' && o.atril==='cifrado'
 async function cifrar(obj){
   if(!conCripto) throw sinCripto();
   const key=await claveDe(pcfg.actual);
-  if(!key) throw new Error('no encuentro la clave del PIN en este dispositivo: volvé a ponerlo en Ajustes');
+  if(!key) throw new Error('no encuentro la clave del PIN en este dispositivo: volvé a ponerlo en ☰ → ⚙');
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
   return JSON.stringify({atril:'cifrado', v:1, salt:pcfg.actual, iter:pcfg.iter, desde:pcfg.desde, iv:b64(iv), datos:b64(ct)});
@@ -1724,7 +1741,7 @@ $('#fileIn').onchange=async e=>{
 /* ============ Google Drive ============ */
 let gsiReady=false, tokenClient=null, syncTimer=null, syncing=false;
 function gStat(msg, cls){ $('#gStatus').textContent=msg; $('#gStatus').className='status '+(cls||''); }
-function dot(cls){ $('#cloudDot').className = cls||''; }
+function dot(cls){ document.querySelectorAll('.nube').forEach(n=>n.className='nube '+(cls||'')); }
 function toast(msg, err){ gStat(msg, err?'err':'ok'); if(err) console.warn(msg); }
 
 function gLoadGsi(){
@@ -1967,7 +1984,7 @@ function corteGuardado(){
 }
 $('#btnSync').onclick=()=>{
   if(!cur) return;
-  closeS($('#sheetCfg'));
+  closeS($('#sheetTema'));
   syncMarks=[]; syncIdx=0; clock=0; setPlaying(false); seek(0);
   updateClock(); document.body.classList.add('syncing'); atenuar();
   active=-2; highlight(-1); textoIntro();  // -2: que la intro quede marcada aunque ya estuviera en -1
@@ -2048,9 +2065,10 @@ $('#syncSave').onclick=()=>{
   gStat('Karaoke guardado.','ok');
 };
 $('#btnClearTimings').onclick=()=>{
-  if(!cur||!cur.timings) return;
-  cur.timings=null; cur.updatedAt=now(); saveData(true); render(); renderList(); closeS($('#sheetCfg'));
+  if(!cur||!cur.timings||!confirm('¿Borrar los tiempos de «'+cur.title+'»?\n\nLa letra queda, pero deja de ser karaoke.')) return;
+  cur.timings=null; cur.updatedAt=now(); saveData(true); render(); renderList(); closeS($('#sheetTema'));
 };
+$('#btnEditarTema').onclick=()=>{ closeS($('#sheetTema')); openEdit(cur); };
 
 /* ============ controles ============ */
 $('#btnPlay').onclick=$('#btnPlay2').onclick=()=>setPlaying(!playing);
@@ -2066,7 +2084,17 @@ $('#btnList').onclick=()=>{
   renderList(); openS($('#sheetList'));
   const a=$('#songs .actual'); if(a) a.scrollIntoView({block:'center'});
 };
-$('#btnCfg').onclick=()=>{ applyPrefs(); $('#gClientId').value=gcfg.clientId; ctlInfo(); offInfo(); openS($('#sheetCfg')); };
+// dos ⚙: el de adentro del tema, con lo de ese tema solo; y el de ☰, con lo que vale para todos
+$('#btnCfg').onclick=()=>{
+  if(!cur){ $('#btnCfgGral').click(); return; }
+  const k=!!cur.timings;
+  $('#ajTitulo').textContent=cur.title;
+  $('#ajKaraoke').className='status'+(k?' ok':'');
+  $('#ajKaraoke').textContent = k ? 'Este tema ya tiene los tiempos puestos.' : 'Este tema todavía no tiene tiempos: la letra baja sola.';
+  $('#btnClearTimings').style.display = k?'':'none';
+  openS($('#sheetTema'));
+};
+$('#btnCfgGral').onclick=()=>{ applyPrefs(); $('#gClientId').value=gcfg.clientId; ctlInfo(); offInfo(); openS($('#sheetCfg')); };
 $('#search').oninput=renderList;
 /* velocidad del autoscroll: la de cada tema (se ajusta en el ensayo y queda guardada), o la general */
 function velocidad(){ return (cur && cur.speed) || prefs.speed; }
